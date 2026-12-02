@@ -1,0 +1,120 @@
+name: Validate
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    name: Lint workflows and discover demos
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      demos: ${{ steps.discover.outputs.demos }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run actionlint
+        run: |
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$archive" \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  $archive" | sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
+          "$RUNNER_TEMP/actionlint"
+
+      - name: Discover demos
+        id: discover
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          root = Path(".")
+          services = {file.parent.parent for file in root.glob("*/*/service/pyproject.toml") if file.is_file()}
+          stacks = {file.parent.parent for file in root.glob("*/*/infra/package.json") if file.is_file()}
+          demos = [
+              {"path": path.as_posix(), "service": path in services, "infra": path in stacks}
+              for path in sorted(services | stacks)
+          ]
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              print(f"demos={json.dumps(demos)}", file=output)
+          PY
+
+  demos:
+    name: Validate ${{ matrix.demo.path }}
+    needs: discover
+    if: needs.discover.outputs.demos != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        demo: ${{ fromJSON(needs.discover.outputs.demos) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        if: matrix.demo.service
+        with:
+          version: latest-known
+          enable-cache: false
+          working-directory: ${{ matrix.demo.path }}/service
+
+      - name: Check Python service
+        if: matrix.demo.service
+        working-directory: ${{ matrix.demo.path }}/service
+        run: |
+          uv sync --locked
+          uv run --locked ruff check .
+          uv run --locked mypy --strict .
+          uv run --locked pytest
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: matrix.demo.infra
+        with:
+          node-version-file: ${{ matrix.demo.path }}/infra/.nvmrc
+          package-manager-cache: false
+
+      - name: Check CDK app
+        if: matrix.demo.infra
+        working-directory: ${{ matrix.demo.path }}/infra
+        run: |
+          npm ci
+          npm run check
+          npm run audit:ci --if-present
+
+  validate:
+    name: validate
+    needs: [discover, demos]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require successful validation
+        env:
+          DISCOVERY_RESULT: ${{ needs.discover.result }}
+          HAS_DEMOS: ${{ needs.discover.outputs.demos != '[]' }}
+          DEMOS_RESULT: ${{ needs.demos.result }}
+        run: |
+          if [[ "$DISCOVERY_RESULT" != success ]]; then
+            echo "::error::Workflow lint or demo discovery concluded with $DISCOVERY_RESULT."
+            exit 1
+          fi
+          if [[ "$HAS_DEMOS" == false && "$DEMOS_RESULT" == skipped ]]; then
+            exit 0
+          fi
+          if [[ "$DEMOS_RESULT" != success ]]; then
+            echo "::error::Demo validation concluded with $DEMOS_RESULT."
+            exit 1
+          fi

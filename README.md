@@ -19,3 +19,5 @@ A library of runnable examples for learning how to design and build systems. Eac
 5. Add the demo to the catalog.
 
 Each demo owns its code, dependencies, and tooling. Keep everything needed to work on it within its directory.
+
+The [Validate workflow](.github/workflows/validate.yml) lints GitHub Actions and checks each demo independently on pull requests and pushes to `main`.
