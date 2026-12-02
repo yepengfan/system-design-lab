@@ -1,10 +1,7 @@
 import { readFileSync } from 'node:fs';
-import type { App } from 'aws-cdk-lib';
 import { z } from 'zod';
 
-export const STACK_NAMES = {
-  base: 'LabBaseStack',
-} as const;
+export const LAB_BASE_STACK_NAME = 'LabBaseStack';
 
 export const awsAccountSchema = z
   .string()
@@ -13,10 +10,6 @@ export const awsAccountSchema = z
 export const awsRegionSchema = z
   .string()
   .regex(/^[a-z]{2}(?:-[a-z]+)+-\d+$/u, 'AWS region must be a valid AWS region identifier');
-
-export const imageTagSchema = z
-  .string()
-  .regex(/^[A-Za-z0-9_.-]{1,128}$/u, 'Image tag must be 1-128 safe characters');
 
 const IPV4_CIDR_RE = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\/(\d{1,2})$/u;
 
@@ -37,8 +30,7 @@ export function isValidAllowedIpv4Cidr(value: string): boolean {
   }
   if (prefixRaw.length > 1 && prefixRaw.startsWith('0')) return false;
   const prefix = Number(prefixRaw);
-  if (!Number.isInteger(prefix) || prefix < 1 || prefix > 32) return false;
-  return true;
+  return Number.isInteger(prefix) && prefix >= 1 && prefix <= 32;
 }
 
 export const allowedCidrSchema = z
@@ -64,9 +56,10 @@ export function parseAllowedCidr(value: unknown): string {
   return result.data;
 }
 
-export function resolveAllowedCidrFromApp(app: App): string {
-  const raw = app.node.tryGetContext('allowedCidr') ?? process.env.ALLOWED_CIDR;
-  return parseAllowedCidr(raw);
+export type EnvMap = Readonly<Record<string, string | undefined>>;
+
+export function resolveAllowedCidr(contextValue: unknown, env: EnvMap = {}): string {
+  return parseAllowedCidr(contextValue ?? env.ALLOWED_CIDR);
 }
 
 export const labConfigSchema = z
@@ -74,7 +67,6 @@ export const labConfigSchema = z
     domain: z
       .string()
       .regex(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/u),
-    ecrPrefix: z.string().regex(/^[a-z0-9][a-z0-9-]*$/u),
     logGroupPrefix: z.string().regex(/^\/[a-z0-9][a-z0-9-/]*$/u),
     ssmParameters: z
       .object({
@@ -100,20 +92,23 @@ export interface AwsEnvConfig {
 export function resolveAwsEnv(options: {
   account?: unknown;
   region?: unknown;
-} = {}): AwsEnvConfig {
+  env?: EnvMap;
+}): AwsEnvConfig {
+  const env = options.env ?? {};
   const rawAccount =
     (typeof options.account === 'string' && options.account.trim()) ||
-    process.env.AWS_ACCOUNT_ID?.trim() ||
-    process.env.CDK_DEFAULT_ACCOUNT?.trim() ||
+    env.AWS_ACCOUNT_ID?.trim() ||
+    env.CDK_DEFAULT_ACCOUNT?.trim() ||
     '';
 
   const rawRegion =
     (typeof options.region === 'string' && options.region.trim()) ||
-    process.env.AWS_REGION?.trim() ||
-    process.env.CDK_DEFAULT_REGION?.trim() ||
+    env.AWS_REGION?.trim() ||
+    env.CDK_DEFAULT_REGION?.trim() ||
     '';
 
-  const account = awsAccountSchema.parse(rawAccount);
-  const region = awsRegionSchema.parse(rawRegion);
-  return { account, region };
+  return {
+    account: awsAccountSchema.parse(rawAccount),
+    region: awsRegionSchema.parse(rawRegion),
+  };
 }

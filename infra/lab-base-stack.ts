@@ -3,8 +3,6 @@ import * as ec2 from 'aws-cdk-lib/aws-ec2';
 import * as ecs from 'aws-cdk-lib/aws-ecs';
 import type { Construct } from 'constructs';
 
-export type LabBaseStackProps = StackProps;
-
 /**
  * Shared zero-idle-cost CDK base stack for all system-design-lab demos:
  * - Public-subnet-only VPC across 2 AZs with zero NAT gateways ($0/month)
@@ -26,7 +24,7 @@ export class LabBaseStack extends Stack {
     return [`${this.region}a`, `${this.region}b`];
   }
 
-  constructor(scope: Construct, id: string, props: LabBaseStackProps = {}) {
+  constructor(scope: Construct, id: string, props: StackProps = {}) {
     super(scope, id, {
       ...props,
       synthesizer: new DefaultStackSynthesizer({ generateBootstrapVersionRule: false }),

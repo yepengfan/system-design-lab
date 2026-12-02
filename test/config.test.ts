@@ -1,12 +1,11 @@
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
-import { App } from 'aws-cdk-lib';
 import { describe, expect, it } from 'vitest';
 import {
   isValidAllowedIpv4Cidr,
   loadLabConfig,
   parseAllowedCidr,
-  resolveAllowedCidrFromApp,
+  resolveAllowedCidr,
   resolveAwsEnv,
 } from '../infra/config.js';
 
@@ -54,18 +53,14 @@ describe('allowedCidr validation', () => {
     expect(caught).not.toContain('203.0.113.42');
   });
 
-  it('requires allowedCidr context on CDK App', () => {
-    const emptyApp = new App();
-    const prev = process.env.ALLOWED_CIDR;
-    delete process.env.ALLOWED_CIDR;
-    try {
-      expect(() => resolveAllowedCidrFromApp(emptyApp)).toThrow(/Missing required CDK context/);
-    } finally {
-      if (prev !== undefined) process.env.ALLOWED_CIDR = prev;
-    }
-
-    const appWithContext = new App({ context: { allowedCidr: '198.51.100.7/32' } });
-    expect(resolveAllowedCidrFromApp(appWithContext)).toBe('198.51.100.7/32');
+  it('prefers explicit CDK context over env fallback and fails when both are absent', () => {
+    expect(() => resolveAllowedCidr(undefined, {})).toThrow(/Missing required CDK context/);
+    expect(resolveAllowedCidr(undefined, { ALLOWED_CIDR: '198.51.100.2/32' })).toBe(
+      '198.51.100.2/32',
+    );
+    expect(resolveAllowedCidr('198.51.100.7/32', { ALLOWED_CIDR: '198.51.100.2/32' })).toBe(
+      '198.51.100.7/32',
+    );
   });
 });
 
@@ -84,10 +79,16 @@ describe('lab config and AWS env resolution', () => {
     expect(raw).not.toMatch(/\b\d{1,3}(?:\.\d{1,3}){3}\b/);
   });
 
-  it('validates account and region strictly', () => {
+  it('validates account and region from explicit args or injected env', () => {
     expect(resolveAwsEnv({ account: '111111111111', region: 'us-east-1' })).toEqual({
       account: '111111111111',
       region: 'us-east-1',
+    });
+    expect(
+      resolveAwsEnv({ env: { AWS_ACCOUNT_ID: '222222222222', AWS_REGION: 'ap-southeast-2' } }),
+    ).toEqual({
+      account: '222222222222',
+      region: 'ap-southeast-2',
     });
     expect(() => resolveAwsEnv({ account: 'bad', region: 'us-east-1' })).toThrow();
     expect(() => resolveAwsEnv({ account: '111111111111', region: 'not-a-region' })).toThrow();

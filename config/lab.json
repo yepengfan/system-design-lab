@@ -1,6 +1,5 @@
 {
   "domain": "yepengfan.com",
-  "ecrPrefix": "system-design-lab",
   "logGroupPrefix": "/system-design-lab",
   "ssmParameters": {
     "hostedZoneId": "/foundation/hosted-zone-id",

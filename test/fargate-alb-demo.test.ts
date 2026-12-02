@@ -10,26 +10,18 @@ const ENV = { account: '111111111111', region: 'us-east-1' };
 const ALLOWED_CIDR = '198.51.100.1/32';
 const lab = loadLabConfig();
 
-interface SecurityGroupResource {
-  Properties: {
-    SecurityGroupIngress?: Array<{
-      CidrIp?: string;
-      FromPort?: number;
-      ToPort?: number;
-      IpProtocol?: string;
-      SourceSecurityGroupId?: unknown;
-    }>;
-  };
+interface SecurityGroupIngressRule {
+  CidrIp?: string;
+  FromPort?: number;
+  ToPort?: number;
+  IpProtocol?: string;
+  GroupId?: unknown;
+  SourceSecurityGroupId?: unknown;
 }
 
-interface SecurityGroupIngressResource {
+interface SecurityGroupResource {
   Properties: {
-    CidrIp?: string;
-    FromPort?: number;
-    ToPort?: number;
-    IpProtocol?: string;
-    GroupId?: unknown;
-    SourceSecurityGroupId?: unknown;
+    SecurityGroupIngress?: SecurityGroupIngressRule[];
   };
 }
 
@@ -40,7 +32,33 @@ function createBaseAndDemoStack(name: string) {
     env: ENV,
     synthesizer: new DefaultStackSynthesizer({ generateBootstrapVersionRule: false }),
   });
-  return { app, base, demoStack };
+  return { base, demoStack };
+}
+
+function findSecurityGroup(template: Template, idFragment: string): [string, SecurityGroupResource] {
+  const sgs = template.findResources('AWS::EC2::SecurityGroup') as Record<
+    string,
+    SecurityGroupResource
+  >;
+  const entry = Object.entries(sgs).find(([id]) => id.includes(idFragment));
+  if (!entry) throw new Error(`SecurityGroup matching "${idFragment}" not found`);
+  return entry;
+}
+
+function assertNoWildcardIngress(template: Template): void {
+  const sgs = Object.values(
+    template.findResources('AWS::EC2::SecurityGroup'),
+  ) as SecurityGroupResource[];
+  const standalone = Object.values(template.findResources('AWS::EC2::SecurityGroupIngress')) as {
+    Properties: SecurityGroupIngressRule;
+  }[];
+  const allRules = [
+    ...sgs.flatMap((sg) => sg.Properties.SecurityGroupIngress ?? []),
+    ...standalone.map((r) => r.Properties),
+  ];
+  for (const rule of allRules) {
+    expect(rule.CidrIp).not.toBe('0.0.0.0/0');
+  }
 }
 
 describe('FargateAlbDemo reusable construct', () => {
@@ -79,11 +97,9 @@ describe('FargateAlbDemo reusable construct', () => {
     const raw = template.toJSON();
 
     // Deploy-time SSM parameter reads for hosted zone ID, hosted zone name, and wildcard cert ARN.
-    const ssmParams = Object.values(raw.Parameters ?? {}) as Array<{
-      Type: string;
-      Default: string;
-    }>;
-    const ssmDefaults = ssmParams
+    const ssmDefaults = (
+      Object.values(raw.Parameters ?? {}) as Array<{ Type: string; Default: string }>
+    )
       .filter((p) => p.Type === 'AWS::SSM::Parameter::Value<String>')
       .map((p) => p.Default)
       .sort();
@@ -93,7 +109,6 @@ describe('FargateAlbDemo reusable construct', () => {
       '/foundation/wildcard-cert-arn',
     ]);
 
-    // ALB configured with idle timeout > SSE keepalive interval and public scheme.
     template.hasResourceProperties('AWS::ElasticLoadBalancingV2::LoadBalancer', {
       Scheme: 'internet-facing',
       Type: 'application',
@@ -102,7 +117,6 @@ describe('FargateAlbDemo reusable construct', () => {
       ]),
     });
 
-    // HTTPS listener on 443 using the SSM wildcard certificate parameter.
     template.resourceCountIs('AWS::ElasticLoadBalancingV2::Listener', 1);
     template.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', {
       Port: 443,
@@ -110,7 +124,6 @@ describe('FargateAlbDemo reusable construct', () => {
       Certificates: [{ CertificateArn: { Ref: Match.stringLikeRegexp('wildcardcertarn') } }],
     });
 
-    // Target group health check for HTTP /health.
     template.hasResourceProperties('AWS::ElasticLoadBalancingV2::TargetGroup', {
       Port: 8000,
       Protocol: 'HTTP',
@@ -120,7 +133,6 @@ describe('FargateAlbDemo reusable construct', () => {
       Matcher: { HttpCode: '200' },
     });
 
-    // Route 53 alias record referencing SSM hosted zone ID and sse.<zone>.
     template.resourceCountIs('AWS::Route53::RecordSet', 1);
     template.hasResourceProperties('AWS::Route53::RecordSet', {
       Type: 'A',
@@ -128,69 +140,34 @@ describe('FargateAlbDemo reusable construct', () => {
       Name: {
         'Fn::Join': ['', ['sse.', { Ref: Match.stringLikeRegexp('hostedzonename') }, '.']],
       },
-      AliasTarget: Match.objectLike({
-        DNSName: Match.anyValue(),
-        HostedZoneId: Match.anyValue(),
-      }),
+      AliasTarget: Match.objectLike({ DNSName: Match.anyValue(), HostedZoneId: Match.anyValue() }),
     });
 
-    // ARM64 Fargate task, desiredCount=1, public IP enabled, zero IAM resources synthesized.
     template.hasResourceProperties('AWS::ECS::TaskDefinition', {
       Cpu: '256',
       Memory: '512',
       RequiresCompatibilities: ['FARGATE'],
-      RuntimePlatform: {
-        CpuArchitecture: 'ARM64',
-        OperatingSystemFamily: 'LINUX',
-      },
+      RuntimePlatform: { CpuArchitecture: 'ARM64', OperatingSystemFamily: 'LINUX' },
     });
     template.hasResourceProperties('AWS::ECS::Service', {
       DesiredCount: 1,
       LaunchType: 'FARGATE',
-      NetworkConfiguration: {
-        AwsvpcConfiguration: {
-          AssignPublicIp: 'ENABLED',
-        },
-      },
+      NetworkConfiguration: { AwsvpcConfiguration: { AssignPublicIp: 'ENABLED' } },
     });
     template.resourceCountIs('AWS::IAM::Role', 0);
     template.resourceCountIs('AWS::IAM::Policy', 0);
 
-    // Security group invariants: NO ingress rule anywhere allows 0.0.0.0/0 or ::/0;
-    // ALB allows ONLY allowedCidr on 443; task allows ONLY ALB SG on 8000.
-    const sgs = template.findResources('AWS::EC2::SecurityGroup') as Record<
-      string,
-      SecurityGroupResource
-    >;
-    const standaloneIngress = Object.values(
-      template.findResources('AWS::EC2::SecurityGroupIngress'),
-    ) as SecurityGroupIngressResource[];
-
-    const allInlineIngress = Object.values(sgs).flatMap(
-      (sg) => sg.Properties.SecurityGroupIngress ?? [],
-    );
-    for (const rule of [...allInlineIngress, ...standaloneIngress.map((r) => r.Properties)]) {
-      expect(rule.CidrIp).not.toBe('0.0.0.0/0');
-    }
-
-    const albSgEntry = Object.entries(sgs).find(([id]) => id.includes('AlbSecurityGroup'))!;
-    expect(albSgEntry[1].Properties.SecurityGroupIngress).toEqual([
-      expect.objectContaining({
-        CidrIp: ALLOWED_CIDR,
-        FromPort: 443,
-        ToPort: 443,
-        IpProtocol: 'tcp',
-      }),
+    assertNoWildcardIngress(template);
+    const [albSgId, albSg] = findSecurityGroup(template, 'AlbSecurityGroup');
+    expect(albSg.Properties.SecurityGroupIngress).toEqual([
+      expect.objectContaining({ CidrIp: ALLOWED_CIDR, FromPort: 443, ToPort: 443, IpProtocol: 'tcp' }),
     ]);
-
-    expect(standaloneIngress.map((r) => r.Properties)).toEqual([
-      expect.objectContaining({
-        FromPort: 8000,
-        ToPort: 8000,
-        IpProtocol: 'tcp',
-        SourceSecurityGroupId: { 'Fn::GetAtt': [albSgEntry[0], 'GroupId'] },
-      }),
-    ]);
+    template.hasResourceProperties('AWS::EC2::SecurityGroupIngress', {
+      FromPort: 8000,
+      ToPort: 8000,
+      IpProtocol: 'tcp',
+      SourceSecurityGroupId: { 'Fn::GetAtt': [albSgId, 'GroupId'] },
+    });
   });
 
   it('supports two-listener gRPC demos with independent gRPC health checks and Service Connect', () => {
@@ -247,19 +224,11 @@ describe('FargateAlbDemo reusable construct', () => {
 
     const template = Template.fromStack(demoStack);
 
-    // One shared ALB with two HTTPS listeners (443 for Order, 8443 for Inventory).
     template.resourceCountIs('AWS::ElasticLoadBalancingV2::LoadBalancer', 1);
     template.resourceCountIs('AWS::ElasticLoadBalancingV2::Listener', 2);
-    template.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', {
-      Port: 443,
-      Protocol: 'HTTPS',
-    });
-    template.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', {
-      Port: 8443,
-      Protocol: 'HTTPS',
-    });
+    template.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', { Port: 443, Protocol: 'HTTPS' });
+    template.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', { Port: 8443, Protocol: 'HTTPS' });
 
-    // Both target groups use GRPC protocol version and gRPC health check code 0.
     template.resourceCountIs('AWS::ElasticLoadBalancingV2::TargetGroup', 2);
     for (const port of [50051, 50052]) {
       template.hasResourceProperties('AWS::ElasticLoadBalancingV2::TargetGroup', {
@@ -272,11 +241,9 @@ describe('FargateAlbDemo reusable construct', () => {
       });
     }
 
-    // Free HTTP namespace for ECS Service Connect (no Route 53 private hosted zone).
     template.resourceCountIs('AWS::ServiceDiscovery::HttpNamespace', 1);
     template.resourceCountIs('AWS::ServiceDiscovery::PrivateDnsNamespace', 0);
 
-    // Order runs in Service Connect client mode; Inventory registers dnsName=inventory with ingressPortOverride=15052.
     template.hasResourceProperties('AWS::ECS::Service', {
       ServiceName: 'lab-grpc-order',
       ServiceConnectConfiguration: {
@@ -298,28 +265,22 @@ describe('FargateAlbDemo reusable construct', () => {
       },
     });
 
-    // ALB SG accepts ONLY allowedCidr on 443 and 8443; Order -> Inventory private SG rule on 15052 exists.
-    const sgs = template.findResources('AWS::EC2::SecurityGroup') as Record<
-      string,
-      SecurityGroupResource
-    >;
-    const albSgEntry = Object.entries(sgs).find(([id]) => id.includes('AlbSecurityGroup'))!;
-    const orderSgEntry = Object.entries(sgs).find(([id]) => id.includes('OrderTaskSecurityGroup'))!;
-    const inventorySgEntry = Object.entries(sgs).find(([id]) =>
-      id.includes('InventoryTaskSecurityGroup'),
-    )!;
+    assertNoWildcardIngress(template);
+    const [, albSg] = findSecurityGroup(template, 'AlbSecurityGroup');
+    const [orderSgId] = findSecurityGroup(template, 'OrderTaskSecurityGroup');
+    const [inventorySgId] = findSecurityGroup(template, 'InventoryTaskSecurityGroup');
 
-    expect(albSgEntry[1].Properties.SecurityGroupIngress).toEqual(
+    expect(albSg.Properties.SecurityGroupIngress).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ CidrIp: ALLOWED_CIDR, FromPort: 443, ToPort: 443 }),
         expect.objectContaining({ CidrIp: ALLOWED_CIDR, FromPort: 8443, ToPort: 8443 }),
       ]),
     );
-    expect(albSgEntry[1].Properties.SecurityGroupIngress).toHaveLength(2);
+    expect(albSg.Properties.SecurityGroupIngress).toHaveLength(2);
 
     template.hasResourceProperties('AWS::EC2::SecurityGroupIngress', {
-      GroupId: { 'Fn::GetAtt': [inventorySgEntry[0], 'GroupId'] },
-      SourceSecurityGroupId: { 'Fn::GetAtt': [orderSgEntry[0], 'GroupId'] },
+      GroupId: { 'Fn::GetAtt': [inventorySgId, 'GroupId'] },
+      SourceSecurityGroupId: { 'Fn::GetAtt': [orderSgId, 'GroupId'] },
       FromPort: 15052,
       ToPort: 15052,
       IpProtocol: 'tcp',
@@ -420,5 +381,28 @@ describe('FargateAlbDemo reusable construct', () => {
           ],
         }),
     ).toThrow(/serviceConnectNamespaceName must be set/);
+
+    expect(
+      () =>
+        new FargateAlbDemo(demoStack, 'UnknownPeer', {
+          vpc: base.vpc,
+          cluster: base.cluster,
+          ssmParameters: lab.ssmParameters,
+          allowedCidr: ALLOWED_CIDR,
+          subdomain: 'peer',
+          logGroupPrefix: lab.logGroupPrefix,
+          services: [
+            {
+              id: 'Inventory',
+              serviceName: 'inv',
+              image: dummyImage,
+              containerPort: 50052,
+              listenerPort: 8443,
+              protocol: 'GRPC',
+              allowIngressFrom: [{ fromServiceId: 'Missing', port: 15052 }],
+            },
+          ],
+        }),
+    ).toThrow(/unknown peer fromServiceId "Missing"/);
   });
 });
