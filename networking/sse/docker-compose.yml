@@ -1,0 +1,5 @@
+services:
+  sse:
+    build: ./service
+    ports:
+      - "${SSE_PORT:-8000}:8000"

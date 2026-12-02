@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Order status | System Design Lab</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5f4ee;
+      --ink: #212b27;
+      --muted: #53615b;
+      --line: #dde2db;
+      --green: #205844;
+      --green-soft: #e8f2e9;
+      font-family: system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--paper);
+    }
+
+    body {
+      margin: 0;
+    }
+
+    main {
+      max-width: 40rem;
+      margin: clamp(2.5rem, 10vh, 7rem) auto;
+      padding: 0 1rem;
+    }
+
+    header {
+      margin-bottom: 2rem;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2.5rem, 8vw, 4rem);
+      letter-spacing: -.05em;
+      line-height: 1.05;
+    }
+
+    header p {
+      margin: .75rem 0 0;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    section {
+      padding: clamp(1rem, 4vw, 1.75rem);
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      background: #fff;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: .75rem;
+      margin-bottom: 1rem;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1.125rem;
+    }
+
+    #connection {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      margin: .4rem 0 0;
+      color: var(--muted);
+      font-size: .875rem;
+    }
+
+    #connection::before {
+      content: "";
+      width: .5rem;
+      height: .5rem;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    #connection.live {
+      color: var(--green);
+    }
+
+    button {
+      min-height: 2.75rem;
+      padding: .5rem .875rem;
+      border: 1px solid var(--line);
+      border-radius: .5rem;
+      color: var(--ink);
+      background: var(--paper);
+      font: inherit;
+      font-size: .875rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: var(--green-soft);
+    }
+
+    button:focus-visible {
+      outline: 2px solid var(--green);
+      outline-offset: 2px;
+    }
+
+    ol {
+      margin: 0;
+      padding: 0;
+    }
+
+    li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: .75rem;
+      padding: 1rem 0;
+      border-top: 1px solid var(--line);
+      font-weight: 600;
+    }
+
+    li:last-child {
+      padding-bottom: .25rem;
+    }
+
+    .state {
+      padding: .25rem .625rem;
+      border-radius: 1rem;
+      color: var(--muted);
+      background: var(--paper);
+      font-size: .875rem;
+    }
+
+    .complete .state {
+      color: var(--green);
+      background: var(--green-soft);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Order status</h1>
+      <p>Follow a sample order as updates arrive through Server-Sent Events.</p>
+    </header>
+    <section aria-labelledby="timeline-heading">
+      <div class="toolbar">
+        <div>
+          <h2 id="timeline-heading">Order timeline</h2>
+          <p id="connection" role="status">Connecting</p>
+        </div>
+        <button id="restart" type="button">Restart demo</button>
+      </div>
+      <ol aria-label="Order milestones" aria-live="polite">
+        <li id="paid"><span>Paid</span><span class="state">Pending</span></li>
+        <li id="shipped"><span>Shipped</span><span class="state">Pending</span></li>
+        <li id="delivered"><span>Delivered</span><span class="state">Pending</span></li>
+      </ol>
+    </section>
+  </main>
+  <script>
+    const connection = document.querySelector("#connection");
+    const milestones = document.querySelectorAll("li");
+    let stream;
+
+    function showConnection(label, live = false) {
+      connection.textContent = label;
+      connection.classList.toggle("live", live);
+    }
+
+    function startDemo() {
+      stream?.close();
+      for (const milestone of milestones) {
+        milestone.classList.remove("complete");
+        milestone.querySelector(".state").textContent = "Pending";
+      }
+
+      showConnection("Connecting");
+      const source = new EventSource("/events");
+      stream = source;
+      source.addEventListener("open", () => showConnection("Connected", true));
+      source.addEventListener("error", () => {
+        showConnection(source.readyState === EventSource.CLOSED ? "Disconnected" : "Reconnecting");
+      });
+      source.addEventListener("order-status", ({ data }) => {
+        const { status } = JSON.parse(data);
+        const milestone = document.getElementById(status);
+        milestone.classList.add("complete");
+        milestone.querySelector(".state").textContent = "Complete";
+      });
+    }
+
+    document.querySelector("#restart").addEventListener("click", startDemo);
+    startDemo();
+  </script>
+</body>
+</html>
