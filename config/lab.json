@@ -1,0 +1,10 @@
+{
+  "domain": "yepengfan.com",
+  "ecrPrefix": "system-design-lab",
+  "logGroupPrefix": "/system-design-lab",
+  "ssmParameters": {
+    "hostedZoneId": "/foundation/hosted-zone-id",
+    "hostedZoneName": "/foundation/hosted-zone-name",
+    "wildcardCertArn": "/foundation/wildcard-cert-arn"
+  }
+}
