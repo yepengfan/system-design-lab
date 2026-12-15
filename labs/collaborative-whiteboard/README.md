@@ -1,0 +1,43 @@
+# Collaborative whiteboard
+
+**How can a single bidirectional WebSocket keep remote cursors and drag previews responsive while preserving confirmed edits through disconnects?**
+
+Two teammates can work on a shared canvas without refreshing. While Alice drags a sticky note, Bob should see her cursor and a moving preview before she releases it. After Alice receives an acknowledgement, the note should survive a shutdown of the app process. If Alice loses her connection while Bob makes changes, her open tab should recover the current board without duplicating an earlier edit.
+
+This Lab sends disposable pointer and preview frames on the same connection as committed edits. A single server orders edits, persists them before acknowledging them, and sends a fresh snapshot on reconnect. The design suits small rooms where participants need the current board. Consider a different recovery model if users need an audit trail of every missed edit or need to edit while offline.
+
+## Start and try it
+
+From this Lab directory, with Docker and Docker Compose available:
+
+```sh
+./lab
+```
+
+Open [the whiteboard](http://127.0.0.1:8766/). Enter **Alice** and select **Create room**. Select **Open participant tab**, enter **Bob**, and select **Join room**. Add a sticky note, then hold and drag its dotted handle. In Bob's tab the dashed preview moves while the saved note stays at its original position. Release the handle to commit the move. The Inspector shows the outbound preview and commit, then the inbound board update and acknowledgement. Expand rows to view the full operation ID, time, connection state, revision, and message details. The handle also supports arrow keys.
+
+| Operation | Command | Result |
+| --- | --- | --- |
+| Pause | `./lab pause` | Stop the app and keep the saved rooms and receipts. |
+| Resume | `./lab resume` | Start the app and let open tabs resync. |
+| Tear down | `./lab down` | Remove the Lab's containers, network, and saved room data. |
+| Verify from clean data | `./verify websocket` | Build port-free test projects, run checks, retain reports, and remove test resources. |
+
+Use the same Docker context and project variables for all lifecycle commands. On a machine where the default Docker context is inactive, select an available context for each command, for example `DOCKER_CONTEXT=colima-pickup-lab ./lab`. The default project is `whiteboard-lab`, bound to loopback port 8766. To run a second board instance, prefix each lifecycle command with `WHITEBOARD_PROJECT=whiteboard-peer WHITEBOARD_PORT=8767`. Compose creates a separate network and data volume per project. The whiteboard can run alongside the pickup notification Lab on port 8765.
+
+## Follow an edit
+
+1. During a drag, the client sends throttled `preview` frames carrying its drag operation ID. The server forwards them only to the other participants in that room. The dotted outline indicates a preview.
+2. On pointer release, the client sends a `commit` with the same ID and final position. The server runs the [Lab's board rules](shared/board.js), advances the revision, and writes the new board and the operation receipt in one SQLite transaction.
+3. After the write, the server sends a `board` update to the room and an `ack` to the sender. In the inspector, the acknowledgement's revision identifies when that operation was committed.
+4. After a connection closes, the same page rejoins the same room and waits for a fresh `snapshot`. It then retries any unacknowledged commits with their original IDs. If SQLite already has the operation receipt, the server returns its original revision with `duplicate: true`. This recovery can show a snapshot at revision 2 followed by a duplicate acknowledgement for revision 1. The board stays at revision 2.
+
+The server applies valid commits in arrival order. If two people move the same note, the last accepted move sets its position. If a delete arrives first, the later move is rejected. An operation ID is scoped to the room and browser participant. Joining binds the socket to one room, and the invite link carries that room's full code. This local Lab uses invite-by-link access, with no accounts. Reconnect retries are held in the open tab, so reloading or closing it can discard edits still waiting for an acknowledgement.
+
+See the [implementation notes](implementations/websocket/README.md) for the code and persistence boundaries. The [experiments](experiments/README.md) describe how to observe preview timing, retry after a lost acknowledgement, and check which room data survives a restart.
+
+## Verification and failure reports
+
+`./verify websocket` runs the shared [Gherkin scenarios](features/collaboration.feature) in Chromium with separate browser contexts for Alice, Bob, and Charlie. It also checks the ordering and duplicate rules, blocks a room change on an attached socket, and exercises pause, resume, isolated instances, and teardown. The verification command keeps reports under `.reports/run.*/` and uses temporary Compose projects with no published ports.
+
+Read `verification.log` for the failing step and `acceptance.json` for scenario status. The run directory also includes app logs, browser frame timelines, the injected fault timeline, and screenshots for failed scenarios whose browsers started. Verification exits nonzero if checks or cleanup fail. Existing walkthrough data and past reports remain available.
