@@ -171,7 +171,7 @@ class Bridge:
                 await self.socket.ping(nonce)
                 await asyncio.wait_for(pong.wait(), timeout=1)
                 return not self.socket.closed
-            except (ConnectionError, TimeoutError):
+            except ConnectionError:
                 return False
             finally:
                 self.probe = None
@@ -275,7 +275,13 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
     socket = web.WebSocketResponse(heartbeat=15, timeout=1, autoping=False, max_msg_size=4096)
     await socket.prepare(request)
     while existing := connected.get(session):
-        if await existing.reachable():
+        try:
+            reachable = await existing.reachable()
+        except TimeoutError:
+            # A slow socket can still own the trace. Retry without evicting it.
+            await socket.close(code=WSCloseCode.TRY_AGAIN_LATER, message=b"Retry trace session")
+            return socket
+        if reachable:
             # Browser WebSockets cannot read the HTTP status of a rejected upgrade.
             await socket.close(code=SESSION_IN_USE, message=b"Trace session already connected")
             return socket

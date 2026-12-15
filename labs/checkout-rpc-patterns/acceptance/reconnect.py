@@ -1,4 +1,5 @@
 import asyncio
+import json
 import os
 
 import aiohttp
@@ -22,7 +23,23 @@ async def main() -> None:
         async with http.ws_connect(f"{base_url}/bridge?session={session}",
                                    origin=base_url, autoping=False) as stale:
             assert (await stale.receive_json(timeout=3))["history"]
+            duplicate = await browser.new_page()
+            await duplicate.add_init_script(
+                f"sessionStorage.checkoutSession = {json.dumps(session)};"
+            )
+            await duplicate.goto(base_url)
+            assert (await stale.receive(timeout=3)).type == aiohttp.WSMsgType.PING
+            retry = await stale.receive(timeout=5)
+            assert retry.type == aiohttp.WSMsgType.PING, retry
+            await stale.pong(retry.data)
+            await expect(duplicate.locator("#bridge")).to_have_text("Browser bridge connected")
+            await expect(duplicate.locator("#trace button")).to_have_count(0)
+            assert await duplicate.evaluate("sessionStorage.checkoutSession") != session
+            await duplicate.close()
+
             await page.goto(base_url)
+            await expect(page.locator("#bridge")).to_have_text("Browser bridge reconnecting")
+            await stale.close()
             await expect(page.locator("#bridge")).to_have_text("Browser bridge connected")
             await expect(page.locator("#result")).to_contain_text("Oat milk")
             assert await page.evaluate("sessionStorage.checkoutSession") == session
@@ -36,7 +53,7 @@ async def main() -> None:
         await expect(page.locator("#status")).to_have_text("CANCELLED")
         assert await page.evaluate("sessionStorage.checkoutSession") == session
         await browser.close()
-    print("Chromium preserved the trace after a stale connection and an active-call reload")
+    print("Chromium verified slow-peer isolation, stale reconnect, and active-call reload")
 
 
 if __name__ == "__main__":
