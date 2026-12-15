@@ -40,6 +40,7 @@ labs/
       sse/
         README.md                 Request flow, key code entry points, failure boundaries
         compose.yaml              Application and dependencies
+        Dockerfile                Application image with the shared library
         src/
         tests/                    Implementation tests and key mechanism assertions
     experiments/                  Manual experiments, observation methods, repeatable inputs
@@ -47,6 +48,8 @@ labs/
 ```
 
 Each implementation imports or packages `shared/` and runs its rules in its own process. In the coffee shop Lab, SSE and polling use the same code to transition an order from `Preparing` to `Ready`. Each implementation owns its notification transport and keeps its orders and other runtime state in its own environment.
+
+When building from source with an implementation's Compose file, use the Lab root as the build context so the image can include `shared/`. In `implementations/sse/compose.yaml`, set `context` to `../..` and `dockerfile` to `implementations/sse/Dockerfile` relative to that context.
 
 Add `implementations/polling/` for a polling implementation and reuse the existing Gherkin scenarios. Run them separately against SSE and polling with identical test inputs and independent orders created in each environment. Adapters connect to each implementation, perform operations, and read the results. The shared scenarios define the expected outcomes. Make each Lab independently runnable first. Extract shared tools once several Labs need the same functionality.
 
@@ -96,7 +99,7 @@ Use Compose `stop` and `start` to preserve containers and volumes. To shut down,
 
 ## 5. Verification and technical trade-offs
 
-CI reports results separately for each Lab and implementation. Use the same verification entry point locally and in CI. Run all implementations of a Lab when a shared scenario changes, and cover every affected Lab when shared verification tools change. Running zero scenarios, encountering undefined steps, skipping core scenarios, or failing an assertion should fail the corresponding verification. Failure reports should retain the scenario, implementation, actual result, and relevant logs.
+CI reports results separately for each Lab and implementation. Use the same verification entry point locally and in CI. Run verification for every implementation of a Lab when a shared scenario or its `shared/` library changes. Cover every affected Lab when shared verification tools change. Running zero scenarios, encountering undefined steps, skipping core scenarios, or failing an assertion should fail the corresponding verification. Failure reports should retain the scenario, implementation, actual result, and relevant logs.
 
 Each experiment record should include at least the following.
 
