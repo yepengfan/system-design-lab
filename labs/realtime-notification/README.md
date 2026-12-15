@@ -8,6 +8,8 @@ How can a coffee shop tell each customer when their own drink is ready, within f
 2. [Design patterns: server push and cursor-based replay](architecture/patterns.md)
 3. [SSE implementation](implementations/sse/README.md), [C4 containers](implementations/sse/architecture/container.md), [interaction sequences](implementations/sse/architecture/sequences.md) and [local deployment](implementations/sse/architecture/deployment.md)
 4. [Reconnect and idle connection experiments](experiments/sse-reconnect.md)
+5. [Pickup notification scenario](features/pickup.feature) and [SSE recovery scenario](implementations/sse/tests/features/replay.feature)
+6. [Find the evidence in the running inspector](experiments/sse-reconnect.md#try-it-in-the-browser)
 
 Update the architecture views and pattern discussion alongside any change that affects their architecture, protocol or behavior.
 
@@ -24,7 +26,7 @@ Open the [staff counter](http://127.0.0.1:8080/). Create two orders and click **
 ```sh
 # Pause and resume without deleting orders
 docker compose -f labs/realtime-notification/implementations/sse/compose.yaml -p pickup stop
-docker compose -f labs/realtime-notification/implementations/sse/compose.yaml -p pickup start --wait
+docker compose -f labs/realtime-notification/implementations/sse/compose.yaml -p pickup up -d --no-recreate --wait
 
 # Delete this experiment's containers, network and database volume
 docker compose -f labs/realtime-notification/implementations/sse/compose.yaml -p pickup down --volumes --remove-orphans
@@ -42,4 +44,4 @@ PICKUP_PORT=8081 docker compose -f labs/realtime-notification/implementations/ss
 ./labs/realtime-notification/verify sse
 ```
 
-This command runs Python lint and strict type checks for the implementation, the shared business scenario in Chromium, the SSE reconnect scenario, and the Compose lifecycle exercise across two isolated instances. The same command can run in CI once GitHub discovery is wired up. Test services have no host ports. Reports and logs stay in `labs/realtime-notification/.reports/` after the test projects are removed.
+This command runs Python lint and strict type checks for the implementation, the shared business scenario in Chromium, the SSE reconnect scenario, and the Compose lifecycle exercise across two isolated instances. GitHub Actions runs the same command and uploads reports and logs as a downloadable artifact. Test services have no host ports. Locally, reports and logs stay in `labs/realtime-notification/.reports/` after the test projects are removed.

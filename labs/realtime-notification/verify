@@ -60,7 +60,7 @@ lifecycle() {
   probe main absent "$second"
   probe other absent "$first"
   main stop app
-  main start --wait app
+  main up -d --no-recreate --wait app
   probe main present "$first"
   main logs --no-color > "$reports/before-recreate.log"
   main down --volumes --remove-orphans

@@ -6,4 +6,4 @@ Hands-on experiments for learning system design.
 
 Read the [System Design Lab v1 draft specification](docs/system-design-lab-spec-v1.md).
 
-The [Validate workflow](.github/workflows/validate.yml) lints GitHub Actions and checks the demos it discovers. The coffee shop lab runs locally with `./labs/realtime-notification/verify sse`. GitHub discovery for this lab is pending.
+The [Validate workflow](.github/workflows/validate.yml) lints GitHub Actions, checks the demos and Lab implementations it discovers, and uploads Lab reports. Verify the coffee shop Lab locally with `./labs/realtime-notification/verify sse`.
