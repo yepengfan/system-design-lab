@@ -1,0 +1,60 @@
+syntax = "proto3";
+
+package checkout.v1;
+
+service Checkout {
+  rpc GetProduct(ProductRequest) returns (Product);
+  rpc GetDeliveryQuotes(Cart) returns (stream DeliveryQuote);
+  rpc CalculateBasket(stream BasketItem) returns (BasketSummary);
+  rpc LiveCheckout(stream CartAction) returns (stream CartUpdate);
+}
+
+message ProductRequest {
+  string barcode = 1;
+}
+
+message Product {
+  string barcode = 1;
+  string name = 2;
+  int64 unit_cents = 3;
+}
+
+message BasketItem {
+  string barcode = 1;
+  int32 quantity = 2;
+}
+
+message Cart {
+  repeated BasketItem items = 1;
+}
+
+message DeliveryQuote {
+  string carrier = 1;
+  int64 price_cents = 2;
+  int32 delivery_days = 3;
+}
+
+message BasketSummary {
+  int32 items = 1;
+  int64 subtotal_cents = 2;
+  int64 discount_cents = 3;
+  int64 total_cents = 4;
+}
+
+message CartAction {
+  uint32 action_id = 1;
+  string barcode = 2;
+  enum Operation {
+    OPERATION_UNSPECIFIED = 0;
+    SCAN = 1;
+    REMOVE = 2;
+  }
+  Operation operation = 3;
+}
+
+message CartUpdate {
+  uint32 action_id = 1;
+  uint32 revision = 2;
+  string reason = 3;
+  BasketSummary basket = 4;
+}
