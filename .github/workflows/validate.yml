@@ -45,6 +45,13 @@ jobs:
               {"path": path.as_posix(), "service": path in services, "infra": path in stacks}
               for path in sorted(services | stacks)
           ]
+          for compose in sorted(root.glob("labs/*/implementations/*/compose.yaml")):
+              if compose.is_file():
+                  demos.append({
+                      "path": compose.parent.as_posix(),
+                      "lab": compose.parents[2].as_posix(),
+                      "implementation": compose.parent.name,
+                  })
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
               print(f"demos={json.dumps(demos)}", file=output)
           PY
@@ -93,6 +100,21 @@ jobs:
           npm ci
           npm run check
           npm run audit:ci --if-present
+
+      - name: Verify Lab implementation
+        if: matrix.demo.lab
+        working-directory: ${{ matrix.demo.lab }}
+        env:
+          LAB_IMPLEMENTATION: ${{ matrix.demo.implementation }}
+        run: ./verify "$LAB_IMPLEMENTATION"
+
+      - name: Upload Lab reports
+        if: always() && matrix.demo.lab
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lab-${{ strategy.job-index }}
+          path: ${{ matrix.demo.lab }}/.reports
+          include-hidden-files: true
 
   validate:
     name: validate
