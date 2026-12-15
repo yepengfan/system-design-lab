@@ -63,6 +63,7 @@ labs/
         architecture/
           container.md            C4 L2 Container view for this solution
           sequences.md            Important interactions and failure recovery
+          deployment.md           Deployment view when topology is under test
         compose.yaml              Application and dependencies
         Dockerfile                Application image with the shared library
         src/
@@ -81,9 +82,11 @@ If the Lab adds polling, use `implementations/polling/` and reuse the existing G
 
 Keep one C4 L1 System Context view in the Lab's `architecture/context.md`. Show the actors, the system in scope, and any external systems, with relationships that say what each actor or system does. Use one C4 L2 Container view per solution in `implementations/<id>/architecture/container.md`. Draw the system boundary, show its real applications and data stores, and label their responsibilities, actual technologies, and directed relationships and protocols. C4 containers represent logical applications and data stores. For example, browser code and an embedded database can appear alongside the server even when a single Compose service delivers the solution.
 
-Use Markdown with GitHub-renderable Mermaid flowcharts. Include a title, explicit C4 types and scope or boundaries, and a legend explaining the notation. Other C4 notation is suitable if the diagram renders on GitHub. Add C4 L3 Component views where they explain a design decision or mechanism. C4 L4 Code views are optional. Include a deployment view for experiments about cloud or infrastructure topology, including AWS, load balancing, and multi-instance deployments. Update the affected architecture views and patterns in the same PR as changes to architecture, protocol, or behavior.
+Use Markdown with GitHub-renderable Mermaid flowcharts, explicit C4 types and scope or boundaries, and a legend explaining the notation. Other C4 notation is suitable if the diagram renders on GitHub. Give every diagram a visible title, either in a descriptive Markdown heading immediately above it or in the rendered diagram itself. Include an accessible label, such as Mermaid's `accTitle`, so assistive technology can identify the diagram. Add C4 L3 Component views where they explain a design decision or mechanism. C4 L4 Code views are optional. Update the affected architecture views and patterns in the same PR as changes to architecture, protocol, or behavior.
 
-For the pickup notification example, the L1 boundary is the Coffee shop pickup system. Customers and baristas interact with it directly.
+For cloud or infrastructure topology experiments, including AWS, load balancing, and multi-instance deployments, put the deployment view for each solution under test in `implementations/<id>/architecture/deployment.md`. A simple local deployment view that explains how to run the solution may go in `container.md` when topology is outside the experiment's design question. Running two local copies for routine lifecycle and isolation verification can be documented this way.
+
+#### C4 L1 System Context for Coffee shop pickup
 
 ```mermaid
 flowchart LR
@@ -97,7 +100,7 @@ flowchart LR
 
 In this L1 view, rectangles show the C4 type and name, the enclosure marks the system in scope, and arrows show who uses it and why.
 
-The L2 view expands the Coffee shop pickup boundary for the SSE solution.
+#### C4 L2 Container view for Coffee shop pickup over SSE
 
 ```mermaid
 flowchart BT
@@ -119,6 +122,8 @@ flowchart BT
 In this L2 view, rectangles represent people and applications, the cylinder represents a data store, and the enclosure groups the applications and data store within the system. Arrows identify the direction and purpose of each relationship and name the protocol or interface where applicable.
 
 For any solution with communicating participants, add `implementations/<id>/architecture/sequences.md` with Mermaid `sequenceDiagram` blocks for the important interactions. Cover the happy paths and meaningful failures and recovery. Name participants consistently with the C4 views. Trace each flow to real feature and scenario names, the corresponding experiment steps, and the evidence visible in the inspector.
+
+#### Pickup status delivery and replay after reconnect
 
 ```mermaid
 sequenceDiagram
@@ -213,7 +218,7 @@ A single implementation can support a meaningful experiment. For example, hold t
 
 ## 6. Optional AWS experiments
 
-Start with a question that requires a cloud environment. For example, can the client recover missed events if the load balancer sends the reconnect request to a different instance? Include a deployment view that maps the logical containers to the deployed instances and data stores and shows how traffic reaches them. Use it to explain which state is shared and which state belongs to one instance. Define the experiment resources with CDK and list the target account, region, shared dependencies, billable resources, and expected run time.
+Start with a question that requires a cloud environment. For example, can the client recover missed events if the load balancer sends the reconnect request to a different instance? In the solution's `architecture/deployment.md`, map the logical containers to the deployed instances and data stores and show how traffic reaches them. Use the view to explain which state is shared and which state belongs to one instance. Define the experiment resources with CDK and list the target account, region, shared dependencies, billable resources, and expected run time.
 
 1. Review the changes and deploy manually. Record the stack name, resource identifiers, and access endpoints.
 2. Run the relevant business acceptance tests and cloud experiments and save the evidence. Explain how the local and AWS topologies differ.
@@ -223,7 +228,7 @@ Start with a question that requires a cloud environment. For example, can the cl
 
 - [ ] The Lab poses one clear design question with concrete roles, constraints, and observable success criteria.
 - [ ] The Lab README prominently links the learning path in reading order with English relative links. The shared pattern documentation explains the recurring problem, forces, participants, interactions, fit, trade-offs, failure boundaries, and when to choose an alternative before introducing concrete implementations.
-- [ ] The Lab has one shared C4 L1 System Context view and a C4 L2 Container view for each solution. Communicating solutions show key successful and failed or recovering interactions in sequence diagrams. Topology experiments include a deployment view. The diagrams render legibly on GitHub, and the affected diagrams and patterns reflect the current architecture, protocol, and behavior.
+- [ ] The Lab has one shared C4 L1 System Context view and a C4 L2 Container view for each solution. Communicating solutions show key successful and failed or recovering interactions in sequence diagrams. Each solution used in a cloud or topology experiment includes `implementations/<id>/architecture/deployment.md`. Each diagram renders legibly on GitHub and has a visible title and an accessible label. The affected diagrams and patterns reflect the current architecture, protocol, and behavior.
 - [ ] At least one complete implementation starts locally with one command. It can pause, resume, shut down, and restart with no existing data.
 - [ ] Every implementation runs and passes the same core Gherkin scenarios in CI.
 - [ ] A reader can trace a real operation from the pattern and solution views to the key code, named Gherkin scenarios, experiment steps, and actual inspector signals, and explain where state is stored and how the system recovers from a failure.
