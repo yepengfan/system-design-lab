@@ -24,6 +24,7 @@ MODES = {
     "LiveCheckout": "Bidirectional streaming",
 }
 STATIC = Path(__file__).with_name("static")
+SESSION_IN_USE = 4009
 Event = dict[str, Any]
 
 
@@ -248,9 +249,12 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
     except ValueError:
         raise web.HTTPBadRequest(text="Missing browser session") from None
     connected = request.app[CONNECTED]
-    if session in connected:
-        raise web.HTTPConflict(text="This tab's bridge is still connected")
     socket = web.WebSocketResponse(heartbeat=15, max_msg_size=4096)
+    if session in connected:
+        # Browser WebSockets cannot read the HTTP status of a rejected upgrade.
+        await socket.prepare(request)
+        await socket.close(code=SESSION_IN_USE, message=b"Trace session already connected")
+        return socket
     connected[session] = socket
     try:
         await socket.prepare(request)

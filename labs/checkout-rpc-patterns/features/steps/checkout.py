@@ -46,6 +46,40 @@ def inspect_product(context):
     expect(context.page.locator("#detail")).to_contain_text("Unary")
 
 
+@when("the shopper opens a second tab with the same browser storage")
+def open_second_tab(context):
+    with context.page.expect_popup() as popup:
+        context.page.evaluate("window.open('about:blank')")
+    context.second_tab = popup.value
+    original_session = context.page.evaluate("sessionStorage.checkoutSession")
+    assert context.second_tab.evaluate("sessionStorage.checkoutSession") == original_session
+    context.second_tab.goto(os.environ["BASE_URL"])
+
+
+@then('the second tab can look up "{barcode}" with an independent trace')
+def independent_trace(context, barcode):
+    second = context.second_tab
+    expect(second.locator("#bridge")).to_have_text("Browser bridge connected")
+    assert second.evaluate("sessionStorage.checkoutSession") != context.page.evaluate(
+        "sessionStorage.checkoutSession"
+    )
+    expect(second.locator("#trace button")).to_have_count(0)
+    second.locator("#barcode").fill(barcode)
+    second.get_by_role("button", name="Look up product").click()
+    expect(second.locator("#result")).to_contain_text("Sourdough")
+    expect(second.locator("#status")).to_have_text("OK")
+    expect(result(context)).to_contain_text("Oat milk")
+    expect(trace(context, "Product")).to_have_count(1)
+
+
+@then("the first tab keeps its original trace on reload")
+def original_trace(context):
+    context.page.reload()
+    expect(context.page.locator("#bridge")).to_have_text("Browser bridge connected")
+    expect(result(context)).to_contain_text("Oat milk")
+    expect(trace(context, "Product")).to_have_count(1)
+
+
 @when("the shopper requests delivery quotes")
 def quotes(context):
     choose(context, "Delivery quotes")

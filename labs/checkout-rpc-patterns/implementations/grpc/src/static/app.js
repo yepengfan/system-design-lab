@@ -10,11 +10,17 @@ const configs = {
 const money = (cents) => new Intl.NumberFormat("en-AU", {
   style: "currency", currency: "AUD", currencyDisplay: "narrowSymbol",
 }).format(Number(cents) / 100);
-const session = sessionStorage.checkoutSession || Array.from(
-  crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0"),
-).join("");
-sessionStorage.checkoutSession = session;
+const sessionInUse = 4009;
 
+function createSession() {
+  const id = Array.from(
+    crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, "0"),
+  ).join("");
+  sessionStorage.checkoutSession = id;
+  return id;
+}
+
+let session = sessionStorage.checkoutSession || createSession();
 let socket;
 let ready = false;
 let pending = false;
@@ -212,13 +218,18 @@ function connect() {
       controls();
     }
   });
-  socket.addEventListener("close", () => {
+  socket.addEventListener("close", ({code}) => {
     ready = false;
     pending = false;
     byId("bridge").textContent = "Browser bridge reconnecting";
     byId("bridge").dataset.connected = "false";
     controls();
-    setTimeout(connect, 750);
+    if (code === sessionInUse) {
+      session = createSession();
+      connect();
+    } else {
+      setTimeout(connect, 750);
+    }
   });
 }
 

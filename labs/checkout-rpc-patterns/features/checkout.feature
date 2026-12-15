@@ -7,6 +7,14 @@ Feature: Choose a checkout interaction
     When the shopper looks up barcode "9999"
     Then they see "Unknown barcode 9999" and a final status of "NOT_FOUND"
 
+  Scenario: A second checkout tab has its own trace
+    Given a fresh checkout in the browser
+    When the shopper looks up barcode "1001"
+    Then they see "Oat milk" and a final status of "OK"
+    When the shopper opens a second tab with the same browser storage
+    Then the second tab can look up "1002" with an independent trace
+    And the first tab keeps its original trace on reload
+
   Scenario: A shopper receives each delivery option as it becomes available
     Given a fresh checkout in the browser
     When the shopper requests delivery quotes
