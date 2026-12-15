@@ -2,6 +2,8 @@
 
 The Lab serves one browser application and one WebSocket endpoint at `/socket`. The [Lab README](../../README.md) gives the start, lifecycle, and verification commands. The images build from the Lab root so the app and verifier can load the same board rules and locked dependencies.
 
+Read the [design patterns](../../architecture/patterns.md), then use the [container and deployment views](architecture/container.md) and [interaction sequences](architecture/sequences.md) to follow the implementation.
+
 | Entry point | Responsibility |
 | --- | --- |
 | [board.js](src/public/board.js) | Pointer capture, sticky notes, connection state, and retrying pending operations after a snapshot. |

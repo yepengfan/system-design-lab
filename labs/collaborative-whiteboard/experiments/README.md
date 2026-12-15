@@ -1,6 +1,6 @@
 # Whiteboard experiments
 
-Run both experiments with the same Lab revision and record the commit, room sizes, actions, observed revisions, and any delays. These runs exercise behavior on one local machine.
+Run the experiments with the same Lab revision and record the commit, room sizes, actions, observed revisions, and any delays. These runs exercise behavior on one local machine. Follow the [interaction sequences](../implementations/websocket/architecture/sequences.md) to map the steps to messages.
 
 ## Observe movement before a commit
 
@@ -23,5 +23,21 @@ The visual preview stays responsive without persisting every mouse position. Bot
 4. To see process-level recovery in the UI, keep an inspector open with a known saved note, run `./lab pause`, then `./lab resume`. Observe the reconnect and the snapshot with the same revision and content.
 
 A snapshot makes the board current without retaining a replayable stream of motion or intermediate edits. A system with audit requirements needs durable operation history and a recovery method for that history.
+
+## Inspect a conflicting move
+
+**Prediction.** Two valid moves are accepted in server processing order. A move processed after deletion is rejected without a revision increase.
+
+1. Run `./verify websocket` and find `the server orders conflicting moves and rejects a move after deletion` in `verification.log`. The store test creates a note, submits two moves, verifies that the second position wins at revision 3, then deletes the note and verifies that a later move fails at revision 4.
+2. In Alice and Bob's room, add a note and record its revision. Move it in Alice's tab, then in Bob's. Compare the two **Board update · move** rows in each Inspector. The revision advances once per move and both tabs show the final coordinates from Bob's update.
+3. Have Bob start dragging a note while Alice deletes it. If Bob sees the delete before releasing the handle, his drag is cancelled. Look for **Board update · delete** and Bob's outgoing **Preview ended**. If Bob's move is submitted before his tab sees the delete but the server processes it after deletion, Bob gets **Edit rejected** with the reason and current revision. The store test fixes that order deterministically.
+
+## Observe a rejected rejoin
+
+**Prediction.** A rejoin to an absent room ends the previous session. Creating a new room starts at revision 0 with no previous pending edits.
+
+1. Run `./verify websocket` and find [A participant can start over when their room has been deleted](../features/collaboration.feature) in `acceptance.json`. The relay drops Alice's acknowledgement, disconnects her tab, then forwards her rejoin with an absent room ID so the app produces its normal `join-error`.
+2. In `missing-room-frames.json`, follow Alice's original `commit`, the rejoin followed by `join-error`, and the new room's `snapshot` at revision 0. Verify that the original operation ID occurs only once among Alice's outgoing commits.
+3. The browser scenario verifies that the lobby displays the room error, clears the old invite, and lets Alice create an empty board. The Inspector hides with the previous workspace, so use the frame report for the rejection and the new Inspector for the new room's **Board snapshot**.
 
 The verification command automatically removes its test projects. For manual experiments, close the participant tabs and run `./lab down` to delete the Lab's experiment data.

@@ -4,7 +4,14 @@
 
 Two teammates can work on a shared canvas without refreshing. While Alice drags a sticky note, Bob should see her cursor and a moving preview before she releases it. After Alice receives an acknowledgement, the note should survive a shutdown of the app process. If Alice loses her connection while Bob makes changes, her open tab should recover the current board without duplicating an earlier edit.
 
-This Lab sends disposable pointer and preview frames on the same connection as committed edits. A single server orders edits, persists them before acknowledging them, and sends a fresh snapshot on reconnect. The design suits small rooms where participants need the current board. Consider a different recovery model if users need an audit trail of every missed edit or need to edit while offline.
+## Learning path
+
+1. [Use case and constraints](architecture/context.md)
+2. [Architecture patterns](architecture/patterns.md)
+3. [WebSocket containers and local deployment](implementations/websocket/architecture/container.md), [interaction sequences](implementations/websocket/architecture/sequences.md), and [implementation notes](implementations/websocket/README.md)
+4. [Experiments and Inspector evidence](experiments/README.md)
+
+Update the affected patterns and diagrams in the same PR as changes to architecture, protocol, or behavior.
 
 ## Start and try it
 
