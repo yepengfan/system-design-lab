@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
 import {readFileSync} from 'node:fs';
 import {WebSocket, WebSocketServer} from 'ws';
@@ -66,9 +67,9 @@ function participants(roomId) {
 }
 
 function join(socket, message) {
-  const {roomId, clientId, create} = message;
+  const {roomId, participantKey, create} = message;
   const name = typeof message.name === 'string' ? message.name.trim() : '';
-  if (message.type !== 'join' || !isId(roomId) || !isId(clientId) || !name || name.length > 24) {
+  if (message.type !== 'join' || !isId(roomId) || !isId(participantKey) || !name || name.length > 24) {
     send(socket, null, {type: 'join-error', reason: 'Provide a valid room and a name up to 24 characters.'});
     socket.close(1008);
     return;
@@ -83,6 +84,8 @@ function join(socket, message) {
 
   if (!membersByRoom.has(roomId)) membersByRoom.set(roomId, new Map());
   const members = membersByRoom.get(roomId);
+  // Presence exposes only the derived ID. Reclaiming it requires the private page key.
+  const clientId = createHash('sha256').update(roomId).update(participantKey).digest('hex');
   const previous = members.get(clientId);
   const used = new Set(Array.from(members.values(), member => member.color));
   const color = previous?.color ?? palette.find(value => !used.has(value)) ?? palette[members.size % palette.length];
@@ -94,7 +97,7 @@ function join(socket, message) {
   }
 
   const people = participants(roomId);
-  send(socket, roomId, {type: 'snapshot', ...board, participants: people});
+  send(socket, roomId, {type: 'snapshot', ...board, participants: people, selfId: clientId});
   broadcast(roomId, {type: 'presence', participants: people, revision: board.revision}, socket);
 }
 

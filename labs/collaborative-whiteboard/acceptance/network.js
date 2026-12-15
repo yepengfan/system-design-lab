@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import {createServer} from 'node:http';
 import {WebSocket, WebSocketServer} from 'ws';
 
@@ -8,6 +9,7 @@ export async function openRelay(upstream) {
   const sockets = new Set();
   let blocked = false;
   let dropNextAck = false;
+  let unavailableRoom;
   const evidence = [];
   const server = createServer(async (req, res) => {
     try {
@@ -33,8 +35,14 @@ export async function openRelay(upstream) {
       sockets.add(app);
       const queued = [];
       browser.on('message', frame => {
-        if (app.readyState === WebSocket.CONNECTING) queued.push(frame.toString());
-        else if (app.readyState === WebSocket.OPEN) app.send(frame.toString());
+        let payload = frame.toString();
+        if (unavailableRoom) {
+          const message = JSON.parse(payload);
+          // Let the app issue its normal join-error for a room absent from storage.
+          if (message.type === 'join' && !message.create) payload = JSON.stringify({...message, roomId: unavailableRoom});
+        }
+        if (app.readyState === WebSocket.CONNECTING) queued.push(payload);
+        else if (app.readyState === WebSocket.OPEN) app.send(payload);
       });
       app.on('open', () => { for (const frame of queued) app.send(frame); });
       app.on('message', frame => {
@@ -63,9 +71,10 @@ export async function openRelay(upstream) {
     url: `http://127.0.0.1:${server.address().port}`,
     evidence,
     cutAfterAcknowledgement() { dropNextAck = true; },
-    restore() {
+    restore({missingRoom = false} = {}) {
+      unavailableRoom = missingRoom ? randomUUID() : undefined;
       blocked = false;
-      evidence.push({time: Date.now(), event: 'network-restored'});
+      evidence.push({time: Date.now(), event: 'network-restored', missingRoom});
     },
     async close() {
       for (const socket of sockets) socket.terminate();

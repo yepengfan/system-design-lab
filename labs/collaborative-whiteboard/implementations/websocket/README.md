@@ -14,7 +14,7 @@ The Lab serves one browser application and one WebSocket endpoint at `/socket`. 
 
 | Flow | Frames | Meaning |
 | --- | --- | --- |
-| Browser → server | `join` | Bind the socket to a room and participant, optionally creating the room. |
+| Browser → server | `join` | Bind the socket to a room and a private page key, optionally creating the room. |
 | Server → browser | `snapshot`, `presence` | Initial or recovered board and revision, plus current room membership. |
 | Browser → server → peers | `cursor`, `pointer-clear`, `preview`, `preview-end` | Transient movement or its end. The browser samples movement about every 45 ms while events arrive and skips movement when its send buffer backs up. |
 | Browser → server | `commit` | Create, move, or delete with an operation ID and note ID. |
@@ -24,5 +24,7 @@ The Lab serves one browser application and one WebSocket endpoint at `/socket`. 
 WebSocket preserves frame ordering within a connection. Preview frames share that ordered connection with commits, so a frame already queued can still delay a commit. The client bounds the amount of queued disposable motion. The server skips cursor and preview frames for slow recipients and disconnects a recipient whose send queue is full when a durable update is due. The recipient rejoins and loads the current board.
 
 Revisions count accepted operations. The synchronous `node:sqlite` store runs in a single server process, so commit handlers execute serially. A transaction writes the new revision, notes and receipt before any success response. SQLite WAL mode and full synchronous writes are used on the project's named volume. If the connection closes before the receipt arrives, the client can retry after resync. Transient frames and presence live only in memory. When a socket leaves, peers clear its previews and cursor.
+
+The server hashes the room ID and private page key to derive the public participant ID. The same open tab can reclaim its receipt namespace across disconnects and server restarts. Presence reports the derived ID, and the inspector omits the private key.
 
 A full snapshot on each confirmed edit keeps the implementation inspectable and costs bytes as the board grows. The Lab caps rooms at 100 notes and retains receipts until teardown. Scaling beyond a small room would call for measuring memory, commit latency, and queued bytes before choosing deltas, receipt retention, or a multi-server architecture. This local setup assumes one app instance per database volume.

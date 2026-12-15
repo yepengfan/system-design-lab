@@ -43,31 +43,34 @@ function sendAndWait(ws, message, types) {
 
 async function seed(path) {
   const roomId = randomUUID();
-  const clientId = randomUUID();
+  const participantKey = randomUUID();
   const operation = {
     roomId, type: 'commit', action: 'create', opId: randomUUID(), noteId: randomUUID(),
     text: 'Survives pause and resume', color: 'lemon', x: 32, y: 48
   };
+  let selfId;
   await withSocket(async ws => {
-    const initial = await sendAndWait(ws, {type: 'join', roomId, clientId, name: 'Lifecycle', create: true}, ['snapshot']);
+    const initial = await sendAndWait(ws, {type: 'join', roomId, participantKey, name: 'Lifecycle', create: true}, ['snapshot']);
     assert.equal(initial.revision, 0);
+    selfId = initial.selfId;
     const ack = await sendAndWait(ws, operation, ['ack']);
     assert.equal(ack.revision, 1);
     assert.equal(ack.duplicate, false);
   });
-  await writeFile(path, JSON.stringify({roomId, clientId, operation}));
+  await writeFile(path, JSON.stringify({roomId, participantKey, selfId, operation}));
 }
 
 async function verifyFixture(path, present) {
-  const {roomId, clientId, operation} = JSON.parse(await readFile(path));
+  const {roomId, participantKey, selfId, operation} = JSON.parse(await readFile(path));
   await withSocket(async ws => {
-    const snapshot = await sendAndWait(ws, {type: 'join', roomId, clientId, name: 'Lifecycle'}, ['snapshot', 'join-error']);
+    const snapshot = await sendAndWait(ws, {type: 'join', roomId, participantKey, name: 'Lifecycle'}, ['snapshot', 'join-error']);
     if (!present) {
       assert.equal(snapshot.type, 'join-error');
       return;
     }
     assert.equal(snapshot.type, 'snapshot');
     assert.equal(snapshot.revision, 1);
+    assert.equal(snapshot.selfId, selfId);
     assert.deepEqual(snapshot.notes, [{id: operation.noteId, text: operation.text, color: operation.color, x: operation.x, y: operation.y}]);
     const receipt = await sendAndWait(ws, operation, ['ack']);
     assert.equal(receipt.duplicate, true);
@@ -76,9 +79,9 @@ async function verifyFixture(path, present) {
 }
 
 async function verifyRoomBinding() {
-  const {roomId, clientId} = JSON.parse(await readFile(fixture));
+  const {roomId, participantKey} = JSON.parse(await readFile(fixture));
   await withSocket(async ws => {
-    const snapshot = await sendAndWait(ws, {type: 'join', roomId, clientId, name: 'Lifecycle'}, ['snapshot']);
+    const snapshot = await sendAndWait(ws, {type: 'join', roomId, participantKey, name: 'Lifecycle'}, ['snapshot']);
     const closed = once(ws, 'close');
     ws.send(JSON.stringify({type: 'cursor', roomId: randomUUID(), x: 0, y: 0}));
     const [code, reason] = await closed;
@@ -88,11 +91,32 @@ async function verifyRoomBinding() {
   });
 }
 
+async function verifyParticipantIdentity() {
+  const {roomId, participantKey, selfId, operation} = JSON.parse(await readFile(fixture));
+  await withSocket(async owner => {
+    const original = await sendAndWait(owner, {type: 'join', roomId, participantKey, name: 'Lifecycle'}, ['snapshot']);
+    assert.equal(original.selfId, selfId);
+    await withSocket(async peer => {
+      const other = await sendAndWait(peer, {
+        type: 'join', roomId, participantKey: randomUUID(), clientId: selfId, name: 'Peer'
+      }, ['snapshot']);
+      const presence = other.participants.find(member => member.name === 'Lifecycle');
+      assert.deepEqual(Object.keys(presence).sort(), ['clientId', 'color', 'name']);
+      assert.equal(presence.clientId, selfId);
+      assert.notEqual(other.selfId, selfId);
+      const receipt = await sendAndWait(owner, operation, ['ack']);
+      assert.equal(receipt.revision, 1);
+      assert.equal(receipt.duplicate, true);
+    });
+  });
+}
+
 switch (mode) {
   case 'seed':
     await seed(fixture);
     await verifyRoomBinding();
-    console.log('Lifecycle: confirmed a saved note and verified that an attached socket rejects a different room.');
+    await verifyParticipantIdentity();
+    console.log('Lifecycle: verified room binding and confirmed that a public presence ID cannot reclaim a participant.');
     break;
   case 'persisted':
     await verifyFixture(fixture, true);

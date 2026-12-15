@@ -13,13 +13,14 @@ const pointerLayer = byId('pointers');
 const connectionBadge = byId('connection');
 const boardStatus = byId('board-status');
 
-const clientId = createId();
+const participantKey = createId();
 const pending = new Map();
 const noteElements = new Map();
 const previews = new Map();
 const cursors = new Map();
 let session;
 let socket;
+let clientId;
 let retryDelay = 300;
 let revision = null;
 let state = 'Disconnected';
@@ -31,11 +32,16 @@ let lastPreview = -Infinity;
 let statusMessage = '';
 
 const inviteRoom = new URLSearchParams(location.search).get('room');
-if (inviteRoom && isId(inviteRoom)) {
-  roomField.value = inviteRoom;
-  byId('join-room').classList.add('primary');
-  byId('create-room').classList.remove('primary');
-  byId('create-room').before(byId('join-room'));
+if (isId(inviteRoom)) setLobbyRoom(inviteRoom);
+
+function setLobbyRoom(roomId) {
+  roomField.value = roomId;
+  const join = byId('join-room');
+  const create = byId('create-room');
+  join.classList.toggle('primary', Boolean(roomId));
+  create.classList.toggle('primary', !roomId);
+  if (roomId) create.before(join);
+  else join.before(create);
 }
 
 function roomFrom(value) {
@@ -79,7 +85,7 @@ function connect(attempt) {
   current.addEventListener('open', () => {
     if (current !== socket) return;
     setConnection('Syncing');
-    send({type: 'join', ...attempt, clientId});
+    send({type: 'join', ...attempt, participantKey});
   });
   current.addEventListener('message', event => {
     if (current !== socket) return;
@@ -108,15 +114,12 @@ function connect(attempt) {
 function receive(message) {
   switch (message.type) {
     case 'join-error':
-      session = undefined;
-      roomError.textContent = message.reason;
-      roomError.hidden = false;
-      connectionBadge.hidden = true;
-      lockLobby(false);
+      rejectJoin(message.reason);
       return;
     case 'snapshot':
       session.create = false;
       retryDelay = 300;
+      clientId = message.selfId;
       showWorkspace();
       updateBoard(message);
       people = message.participants;
@@ -162,6 +165,29 @@ function receive(message) {
       refreshControls();
       return;
   }
+}
+
+function rejectJoin(reason) {
+  session = undefined;
+  retryDelay = 300;
+  const returning = !workspace.hidden;
+  if (returning) {
+    workspace.hidden = true;
+    lobby.hidden = false;
+    pending.clear();
+    statusMessage = '';
+    clientId = undefined;
+    updateBoard({revision: null, notes: []});
+    byId('note-text').value = '';
+    history.replaceState(null, '', '/');
+    setLobbyRoom('');
+  }
+  setConnection('Disconnected');
+  connectionBadge.hidden = true;
+  lockLobby(false);
+  roomError.textContent = reason;
+  roomError.hidden = false;
+  if (returning) byId('name').focus();
 }
 
 function clearPreview({clientId: id, opId}) {
@@ -285,7 +311,7 @@ function noteElement(note) {
 function updateBoard(board) {
   revision = board.revision;
   notes = board.notes;
-  byId('revision').textContent = `Rev ${revision}`;
+  byId('revision').textContent = revision === null ? 'Waiting for board' : `Rev ${revision}`;
   byId('empty-board').hidden = notes.length > 0;
   byId('note-count').textContent = `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`;
   for (const note of notes) {

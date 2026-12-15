@@ -15,7 +15,11 @@ setDefaultTimeout(20_000);
 function logFrames(page, list) {
   page.on('websocket', socket => {
     for (const [event, direction] of [['framesent', 'out'], ['framereceived', 'in']]) {
-      socket.on(event, ({payload}) => list.push({time: Date.now(), direction, ...JSON.parse(payload.toString())}));
+      socket.on(event, ({payload}) => {
+        const message = JSON.parse(payload.toString());
+        if (direction === 'out' && message.type === 'join') delete message.participantKey;
+        list.push({time: Date.now(), direction, ...message});
+      });
     }
   });
 }
@@ -51,7 +55,7 @@ async function addNote(page, text) {
 }
 
 Before(async function ({pickle}) {
-  this.key = pickle.name.startsWith('A room') ? 'live' : 'reconnect';
+  this.key = pickle.tags[0].name.slice(1);
   this.frames = {};
   this.pages = {};
   this.errors = [];
@@ -100,6 +104,9 @@ Given('Alice and Bob share a new room and Charlie has a separate room', async fu
   await note(Charlie, 'Private to Charlie').waitFor();
   await Alice.getByText('Bob', {exact: true}).waitFor();
   await Bob.getByText('Alice', {exact: true}).waitFor();
+  await Alice.locator('#trace li[data-type="join"] summary').click();
+  const joinDetails = await Alice.locator('#trace li[data-type="join"] pre').textContent();
+  assert.equal(Object.hasOwn(JSON.parse(joinDetails).message, 'participantKey'), false);
 });
 
 When('Alice adds a sticky note and starts dragging it', async function () {
@@ -204,9 +211,9 @@ Then('Alice reconnects to the latest board with exactly one copy of each note', 
   const joins = frames.filter(frame => frame.type === 'join');
   assert.equal(joins.length, 2);
   assert.equal(joins[1].roomId, joins[0].roomId);
-  assert.equal(joins[1].clientId, joins[0].clientId);
   const snapshots = frames.filter(frame => frame.type === 'snapshot');
   assert.deepEqual(snapshots.map(frame => frame.revision), [0, 2]);
+  assert.equal(snapshots[1].selfId, snapshots[0].selfId);
   const retries = frames.filter(frame => frame.type === 'commit' && frame.opId === this.dropped.opId);
   assert.equal(retries.length, 2);
   assert.equal(retries[1].noteId, retries[0].noteId);
@@ -228,4 +235,26 @@ Then('Charlie sees only his own room throughout', async function () {
     const received = this.frames[participant].filter(frame => frame.direction === 'in');
     assert.ok(received.every(frame => frame.roomId === this.room));
   }
+});
+
+When('Alice reconnects after her room becomes unavailable', function () {
+  this.relay.restore({missingRoom: true});
+});
+
+Then('Alice sees the room error and can create a fresh board without carrying over the pending note', async function () {
+  const {Alice} = this.pages;
+  const error = Alice.getByRole('alert');
+  await error.waitFor();
+  assert.match(await error.textContent(), /That room could not be found/);
+  assert.equal(await Alice.locator('#workspace').isHidden(), true);
+  assert.equal(await Alice.locator('.sticky').count(), 0);
+  assert.equal(new URL(Alice.url()).search, '');
+  const create = Alice.getByRole('button', {name: 'Create room'});
+  assert.equal(await create.isEnabled(), true);
+  await create.click();
+  await connected(Alice);
+  assert.notEqual(new URL(Alice.url()).searchParams.get('room'), this.room);
+  assert.equal(await Alice.locator('#revision').textContent(), 'Rev 0');
+  assert.equal(await Alice.locator('.sticky').count(), 0);
+  assert.equal(this.frames.Alice.filter(frame => frame.type === 'commit' && frame.opId === this.dropped.opId).length, 1);
 });

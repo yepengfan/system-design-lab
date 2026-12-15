@@ -85,10 +85,13 @@ export function record(direction, message, connection, revision) {
   ].filter(Boolean).join(' · ');
   summary.append(badge, title, timestamp, meta);
   const payload = document.createElement('pre');
-  const {notes, ...fields} = message;
-  const detailsMessage = message.type === 'board'
-    ? {...fields, noteCount: notes.length, note: notes.find(note => note.id === fields.noteId) ?? null}
-    : message;
+  const detailsMessage = {...message};
+  delete detailsMessage.participantKey;
+  if (message.type === 'board') {
+    delete detailsMessage.notes;
+    detailsMessage.noteCount = message.notes.length;
+    detailsMessage.note = message.notes.find(note => note.id === message.noteId) ?? null;
+  }
   payload.textContent = JSON.stringify({time: now.toISOString(), direction, connection, observedRevision, message: detailsMessage}, null, 2);
   details.append(summary, payload);
   row.append(details);
