@@ -1,6 +1,15 @@
-# Which gRPC pattern fits each checkout interaction?
+# Which RPC pattern fits each checkout interaction?
 
 A self-checkout needs one product per barcode, delivery options as each carrier responds, one basket total after scanning, and live cart totals even while the shopper keeps scanning. This Lab asks where each of the four gRPC call shapes fits. The deciding constraint is when each side has enough information to send a useful message. Run each interaction and use the inspector to see when that happens.
+
+## Learning path
+
+1. [Business scope and actors](architecture/context.md)
+2. [Interaction patterns and trade-offs](architecture/patterns.md)
+3. [Native gRPC implementation](implementations/grpc/README.md), [container and deployment views](implementations/grpc/architecture/container.md), and [message sequences](implementations/grpc/architecture/sequences.md)
+4. [Experiments and inspector evidence](experiments/rpc-timing.md) and [runnable shopper scenarios](features/checkout.feature)
+
+[Start the checkout](#run-the-checkout) to try a path as you read.
 
 ## Run the checkout
 
@@ -36,14 +45,7 @@ The deterministic catalog uses Australian dollars. The protobuf messages represe
 
 [Experiment procedure and expected observations](experiments/rpc-timing.md)
 
-## Choice and trade-offs
-
-| Pattern | When it fits | What changes the choice |
-| --- | --- | --- |
-| Unary | One barcode identifies one result. | A scanner that submits batches could use a unary batch when it can buffer all barcodes upfront. |
-| Server streaming | Quote sources finish independently and early options help the shopper. | If the shopper must compare all carriers before acting, one aggregate response gives simpler completion semantics. |
-| Client streaming | Scans arrive incrementally, but only the completed basket matters. | If all lines are already buffered, send one batch. If each scan needs feedback, use bidirectional streaming or independent calls. |
-| Bidirectional streaming | The server sends running totals and asynchronous pricing changes while the client can still send edits. | If pricing only changes in response to individual edits, independent calls can simplify recovery. If edits and updates need to survive disconnects, explicitly design for retries, duplicate operations, and state recovery. |
+## Experiment limits
 
 Quotes use deterministic local delays so the experiment can establish message ordering and relative timing. Carrier performance, multiplexing under load, and reconnect recovery for an unfinished basket need separate experiments. The checkout has in-memory call state and local observability. Deployments handling money would need durable application state and a recovery contract.
 

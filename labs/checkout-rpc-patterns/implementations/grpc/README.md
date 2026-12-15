@@ -2,6 +2,8 @@
 
 [Open the Lab README](../../README.md) for setup, experiments and cleanup.
 
+Read the [interaction patterns](../../architecture/patterns.md), then follow the [container and deployment views](architecture/container.md) and [message sequences](architecture/sequences.md).
+
 - [Protocol](proto/checkout.proto) defines the four RPC signatures and message types. Docker generates the Python message classes, client stub and server base during the build.
 - [Gateway](src/gateway.py) loads the HTML and catalog and accepts commands on `/bridge`. It opens native calls over one reusable `grpc.aio` channel. For streaming requests, the gateway writes from the command loop and reads in a separate task. It sends trace observations to the browser and appends them to SQLite. Final statuses come from `call.code()` and `call.details()`.
 - [Server](src/server.py) implements the RPCs. Carrier results are independent concurrent tasks. The basket calculator consumes every scan before returning. The live cart consumes actions while the promotion task can independently send updates. A lock orders mutations and writes on the response stream.
