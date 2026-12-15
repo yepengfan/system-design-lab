@@ -58,6 +58,7 @@ compose -p "$project" run --rm --no-deps verify sh -ec '
     pytest -q -rP --junitxml="$REPORTS/native.xml" tests
     behave --no-skipped --junit --junit-directory "$REPORTS"
     python acceptance/assert_results.py "$REPORTS"
+    python acceptance/reconnect.py
     python acceptance/responsive.py
 '
 

@@ -156,6 +156,29 @@ class Bridge:
         self.store = store
         self.session = session
         self.run: Run | None = None
+        self.finished = asyncio.Event()
+        self.probe_lock = asyncio.Lock()
+        self.probe: tuple[bytes, asyncio.Event] | None = None
+
+    async def reachable(self) -> bool:
+        async with self.probe_lock:
+            if self.socket.closed:
+                return False
+            nonce = uuid4().bytes
+            pong = asyncio.Event()
+            self.probe = (nonce, pong)
+            try:
+                await self.socket.ping(nonce)
+                await asyncio.wait_for(pong.wait(), timeout=1)
+                return not self.socket.closed
+            except (ConnectionError, TimeoutError):
+                return False
+            finally:
+                self.probe = None
+
+    def receive_pong(self, payload: bytes) -> None:
+        if self.probe is not None and payload == self.probe[0]:
+            self.probe[1].set()
 
     async def push(self, data: Event) -> None:
         if not self.socket.closed:
@@ -229,7 +252,7 @@ class Bridge:
 
 CHANNEL = web.AppKey("channel", grpc.aio.Channel)
 STORE = web.AppKey("trace store", TraceStore)
-CONNECTED = web.AppKey("connected sessions", dict[str, web.WebSocketResponse])
+CONNECTED = web.AppKey("connected sessions", dict[str, Bridge])
 
 
 async def services(app: web.Application) -> AsyncIterator[None]:
@@ -249,21 +272,27 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
     except ValueError:
         raise web.HTTPBadRequest(text="Missing browser session") from None
     connected = request.app[CONNECTED]
-    socket = web.WebSocketResponse(heartbeat=15, max_msg_size=4096)
-    if session in connected:
-        # Browser WebSockets cannot read the HTTP status of a rejected upgrade.
-        await socket.prepare(request)
-        await socket.close(code=SESSION_IN_USE, message=b"Trace session already connected")
-        return socket
-    connected[session] = socket
+    socket = web.WebSocketResponse(heartbeat=15, timeout=1, autoping=False, max_msg_size=4096)
+    await socket.prepare(request)
+    while existing := connected.get(session):
+        if await existing.reachable():
+            # Browser WebSockets cannot read the HTTP status of a rejected upgrade.
+            await socket.close(code=SESSION_IN_USE, message=b"Trace session already connected")
+            return socket
+        await existing.socket.close(code=WSCloseCode.GOING_AWAY, drain=False)
+        # Wait for the old call's final event before the new tab reads the saved trace.
+        await existing.finished.wait()
+    bridge = Bridge(socket, rpc.CheckoutStub(request.app[CHANNEL]), request.app[STORE], session)
+    connected[session] = bridge
     try:
-        await socket.prepare(request)
-        bridge = Bridge(socket, rpc.CheckoutStub(request.app[CHANNEL]),
-                        request.app[STORE], session)
         await bridge.restore()
         try:
             async for message in socket:
-                if message.type == WSMsgType.TEXT:
+                if message.type == WSMsgType.PONG:
+                    bridge.receive_pong(message.data)
+                elif message.type == WSMsgType.PING:
+                    await socket.pong(message.data)
+                elif message.type == WSMsgType.TEXT:
                     try:
                         command = json.loads(message.data)
                         if not isinstance(command, dict):
@@ -278,12 +307,13 @@ async def websocket(request: web.Request) -> web.WebSocketResponse:
                 await run.task
     finally:
         del connected[session]
+        bridge.finished.set()
     return socket
 
 
 async def close_websockets(app: web.Application) -> None:
-    for socket in list(app[CONNECTED].values()):
-        await socket.close(code=WSCloseCode.GOING_AWAY, message=b"Gateway stopping")
+    for bridge in list(app[CONNECTED].values()):
+        await bridge.socket.close(code=WSCloseCode.GOING_AWAY, message=b"Gateway stopping")
 
 
 async def health(request: web.Request) -> web.Response:
