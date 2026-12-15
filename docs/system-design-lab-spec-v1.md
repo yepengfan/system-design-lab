@@ -67,12 +67,12 @@ Start timing when the barista's operation succeeds and record status changes on 
 | Step | Action | Expected evidence |
 | --- | --- | --- |
 | Set up | The customer subscribes to the order and receives event 1. | Record the event ID and the initial connection. |
-| Inject a fault | Interrupt only the customer's event stream at the network level. Drop the connection and block reconnect attempts without returning an HTTP response. Keep the page open and leave the original `EventSource` active. | The server can still accept the barista's operations. |
+| Inject a fault | At the network level, actively terminate the customer's established event stream (for example, reset its connection) and block subsequent connection attempts without returning an HTTP response. Keep the page open and leave the original `EventSource` active. | The original `EventSource` fires an `error` event with its `readyState` set to `CONNECTING`. The server can still accept the barista's operations. |
 | Change state | The barista triggers events 2 and 3. | The server has stored both events and the customer has yet to receive them. |
 | Recover | Restore network access for the customer's event stream and let the original `EventSource` reconnect automatically. | The reconnect request carries `Last-Event-ID: 1`, followed by delivery of events 2 and 3 in order. |
 | Clean up | Remove the fault and shut down the test environment. | Normal network connectivity is restored and test data is deleted. |
 
-Automated assertions check both the reconnect request and the sequence of received events. An implementation that updates only the final state may pass business acceptance. This replay experiment reveals the difference. If the business requires every change to be traceable, add that requirement to the shared scenarios so every implementation must satisfy it.
+Start changing the order only after observing the `error` event and confirming that the original `EventSource` is in `CONNECTING`. Automated assertions check both the reconnect request and the sequence of received events. An implementation that updates only the final state may pass business acceptance. This replay experiment reveals the difference. If the business requires every change to be traceable, add that requirement to the shared scenarios so every implementation must satisfy it.
 
 ## 4. Local operations
 
