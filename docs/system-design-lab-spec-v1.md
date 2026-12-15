@@ -7,6 +7,7 @@ Each Lab answers one design question. After reading the Lab and running its expe
 | Area | Convention |
 | --- | --- |
 | Organization | Each Lab addresses one design question and uses a concrete business scenario to explain its constraints. One locally runnable implementation with a reproducible experiment is enough to deliver a Lab. Add implementations when the question calls for them. |
+| Business rules | By default, implementations use a Lab-local library for shared business rules. Each implementation runs in its own process, owns its transport, and keeps its runtime state isolated. |
 | Acceptance | All implementations of a Lab share a core set of Gherkin scenarios. CI runs that set against every implementation. |
 | Experiments | Document the steps, expected observations, and cleanup. Verify key mechanisms with separate automated assertions. |
 | Local environment | Containerize the entire environment. Start one implementation by default and support running multiple implementations side by side with separate ports and data. Shutdown clears experiment data by default. Pause and resume preserve progress. |
@@ -34,6 +35,7 @@ labs/
     README.md                     Design question, constraints, quickstart, conclusions
     features/                     Business scenarios shared by all implementations
     acceptance/                   Step definitions, test data, and required adapters
+    shared/                       Lab-local library for reusable business rules
     implementations/
       sse/
         README.md                 Request flow, key code entry points, failure boundaries
@@ -44,7 +46,9 @@ labs/
     infra/                        CDK application, added as needed
 ```
 
-Add `implementations/polling/` for a polling implementation and reuse the existing business scenarios and test inputs. Adapters connect to each implementation, perform operations, and read the results. The shared scenarios define the expected outcomes. Make each Lab independently runnable first. Extract shared tools once several Labs need the same functionality.
+Each implementation imports or packages `shared/` and runs its rules in its own process. In the coffee shop Lab, SSE and polling use the same code to transition an order from `Preparing` to `Ready`. Each implementation owns its notification transport and keeps its orders and other runtime state in its own environment.
+
+Add `implementations/polling/` for a polling implementation and reuse the existing Gherkin scenarios. Run them separately against SSE and polling with identical test inputs and independent orders created in each environment. Adapters connect to each implementation, perform operations, and read the results. The shared scenarios define the expected outcomes. Make each Lab independently runnable first. Extract shared tools once several Labs need the same functionality.
 
 ## 3. Business acceptance and mechanism verification
 
