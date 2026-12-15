@@ -55,7 +55,7 @@ run_suite() {
   check_compose "$project" run --rm --no-deps verify node implementations/websocket/tests/check-acceptance-report.js &&
   check_compose "$project" run --rm --no-deps verify node implementations/websocket/tests/lifecycle.js seed &&
   check_compose "$project" stop app &&
-  check_compose "$project" start --wait --wait-timeout 60 app &&
+  check_compose "$project" up --no-recreate --no-build --wait --wait-timeout 60 app &&
   check_compose "$project" run --rm --no-deps verify node implementations/websocket/tests/lifecycle.js persisted &&
   check_compose "$peer" up --build --wait --wait-timeout 60 app &&
   check_compose "$peer" run --build --rm --no-deps verify node implementations/websocket/tests/lifecycle.js peer &&
