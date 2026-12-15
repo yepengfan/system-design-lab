@@ -14,6 +14,7 @@ config:
     mirrorActors: false
 ---
 sequenceDiagram
+    accTitle: Create and join a room
     participant A as Browser App (Alice)
     participant S as Whiteboard Server
     participant D as Room Store
@@ -46,6 +47,7 @@ config:
     mirrorActors: false
 ---
 sequenceDiagram
+    accTitle: Preview and commit a drag
     participant A as Browser App (Alice)
     participant S as Whiteboard Server
     participant D as Room Store
@@ -84,6 +86,7 @@ config:
     mirrorActors: false
 ---
 sequenceDiagram
+    accTitle: Resolve competing edits
     participant A as Browser App (Alice)
     participant S as Whiteboard Server
     participant D as Room Store
@@ -124,6 +127,7 @@ config:
     mirrorActors: false
 ---
 sequenceDiagram
+    accTitle: Reconnect after an acknowledgement is lost
     participant A as Browser App (Alice)
     participant S as Whiteboard Server
     participant D as Room Store
@@ -161,6 +165,7 @@ config:
     mirrorActors: false
 ---
 sequenceDiagram
+    accTitle: Reject a rejoin when the room is gone
     participant A as Browser App (Alice)
     participant S as Whiteboard Server
     participant D as Room Store

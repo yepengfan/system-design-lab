@@ -2,8 +2,11 @@
 
 This C4 Level 2 view expands the [Collaborative Whiteboard system](../../../architecture/context.md). Alice and Bob run separate instances of the same Browser App. The Inspector is part of that app.
 
+## C4 L2 containers for the WebSocket solution
+
 ```mermaid
 flowchart TB
+    accTitle: C4 L2 containers for the WebSocket solution
     People["[Person] Room participants<br/>Room creator and invited teammates"]
     subgraph Board["Collaborative Whiteboard [Software System boundary]"]
         direction TB
@@ -26,6 +29,7 @@ The [Whiteboard Server](../src/server.js) serves browser assets and upgrades sam
 
 ```mermaid
 flowchart TB
+    accTitle: Local deployment and isolation
     Browser["[Execution Environment] Local browser<br/>Browser App tabs for each instance"]
     subgraph First["[Deployment Node] Default Compose project"]
         direction TB

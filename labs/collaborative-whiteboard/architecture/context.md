@@ -4,8 +4,11 @@ Two teammates use a shared whiteboard to discuss and organize ideas. A participa
 
 **Design question.** How can collaborators see movement before a note is dropped, recover confirmed edits after an interruption, and keep activity within the intended room?
 
+## C4 L1 system context for Collaborative Whiteboard
+
 ```mermaid
 flowchart TB
+    accTitle: C4 L1 system context for Collaborative Whiteboard
     Alice["[Person] Room creator<br/>Creates a room and shares its invite"]
     Bob["[Person] Invited teammate<br/>Joins by invite and edits the board"]
     Board["[Software System] Collaborative Whiteboard<br/>Shows live room activity and saves accepted edits"]
