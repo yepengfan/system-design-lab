@@ -1,53 +1,54 @@
-# System Design Lab 规范 v1 草案
+# System Design Lab v1 Specification Draft
 
-每个 Lab 回答一个设计问题。读完并跑过实验后，学习者应能解释一次业务操作如何穿过系统、哪些证据能验证关键机制，以及什么条件会改变自己的技术选择。
+Each Lab answers one design question. After reading the Lab and running its experiments, learners should be able to explain how a business operation flows through the system, what evidence verifies the key mechanisms, and what conditions would change their technical choice.
 
-## 已确定的约定
+## Agreed conventions
 
-| 范围 | 约定 |
+| Area | Convention |
 | --- | --- |
-| 组织 | 一个设计问题对应一个 Lab，用具体业务场景说明约束。一个本地可运行的实现加可复现实验即可交付。根据问题决定是否增加其他实现。 |
-| 验收 | 每个 Lab 的所有实现共用一套核心 Gherkin 用例，由 CI 对每种实现自动执行。 |
-| 实验 | 提供操作步骤、预期现象和清理方法。关键机制另有自动断言。 |
-| 本地 | 整套环境容器化。默认启动一种实现，也能并排运行多种，各自使用独立端口和数据。关闭默认清空实验数据，暂停和恢复保留进度。 |
-| AWS | 涉及云端特性或规模时再引入 CDK。手动部署、手动销毁，销毁后检查残留。 |
+| Organization | Each Lab addresses one design question and uses a concrete business scenario to explain its constraints. One locally runnable implementation with a reproducible experiment is enough to deliver a Lab. Add implementations when the question calls for them. |
+| Acceptance | All implementations of a Lab share a core set of Gherkin scenarios. CI runs that set against every implementation. |
+| Experiments | Document the steps, expected observations, and cleanup. Verify key mechanisms with separate automated assertions. |
+| Local environment | Containerize the entire environment. Start one implementation by default and support running multiple implementations side by side with separate ports and data. Shutdown clears experiment data by default. Pause and resume preserve progress. |
+| AWS | Introduce CDK when the question involves cloud capabilities or scale. Deploy and destroy manually, then check for leftover resources. |
+| Language | Use English throughout the repository. |
 
-以下是将这些约定落到项目中的建议。目录名、操作名称和示例阈值供评审，尚未实现。
+The following sections propose how to apply these conventions. The directory names, operations, and example thresholds are for review and have yet to be implemented.
 
-## 1. 从问题开始
+## 1. Start with the question
 
-每个 Lab 的 README 首屏回答四个问题。
+The first screen of each Lab README should answer four questions.
 
-1. 谁在什么条件下遇到了什么问题？成功的结果如何观察？
-2. 这次要作出什么技术选择？哪个约束最可能改变答案？
-3. 如何启动默认实现、触发一次真实操作并看到结果？
-4. 如何暂停、继续或彻底清理这次实验？
+1. Who runs into what problem, and under what conditions? How can you tell that it has been solved?
+2. What technical choice are you making? Which constraint is most likely to change the answer?
+3. How do you start the default implementation, perform a real operation, and see the result?
+4. How do you pause, resume, or fully clean up the experiment?
 
-**划分边界的办法**是尝试复用同一组业务验收。为咖啡店加轮询版通知，顾客看到的结果相同，归入原 Lab。研究两名店员同时领取同一份订单，正确性变成「只能有一人成功」，适合另开并发控制 Lab。两者可以沿用咖啡店的背景。
+**To decide what belongs in one Lab**, try reusing the same business acceptance scenarios. A polling implementation of the coffee shop notifications belongs in the same Lab because customers see the same outcome. If two baristas try to claim the same order and only one may succeed, that is a separate concurrency control Lab. Both Labs can use the coffee shop setting.
 
-## 2. 建议目录
+## 2. Proposed directory layout
 
 ```text
 labs/
   realtime-notification/
-    README.md                     设计问题、约束、快速体验、结论
-    features/                     所有实现共用的业务场景
-    acceptance/                   步骤定义、测试数据、必要的适配器
+    README.md                     Design question, constraints, quickstart, conclusions
+    features/                     Business scenarios shared by all implementations
+    acceptance/                   Step definitions, test data, and required adapters
     implementations/
       sse/
-        README.md                 请求路径、关键代码入口、故障边界
-        compose.yaml              应用和依赖
+        README.md                 Request flow, key code entry points, failure boundaries
+        compose.yaml              Application and dependencies
         src/
-        tests/                    实现内部测试、关键机制断言
-    experiments/                  手动实验、观测方式、可重复的输入
-    infra/                        按需添加的 CDK 应用
+        tests/                    Implementation tests and key mechanism assertions
+    experiments/                  Manual experiments, observation methods, repeatable inputs
+    infra/                        CDK application, added as needed
 ```
 
-新增轮询时增加 `implementations/polling/`，复用原有业务场景和测试输入。适配器只负责连接不同入口、执行操作和读取结果。预期值由共享场景决定。先让 Lab 能独立运行，等多个 Lab 出现相同需求再提取共用工具。
+Add `implementations/polling/` for a polling implementation and reuse the existing business scenarios and test inputs. Adapters connect to each implementation, perform operations, and read the results. The shared scenarios define the expected outcomes. Make each Lab independently runnable first. Extract shared tools once several Labs need the same functionality.
 
-## 3. 业务验收和机制验证
+## 3. Business acceptance and mechanism verification
 
-**业务用例**描述用户可观察的结果。下面假设门店接受 5 秒通知延迟。这个数字是用来演示如何写出可验证需求的例子，实际值由各 Lab 的业务约束决定。
+**Business scenarios** describe outcomes that users can observe. The example below assumes the coffee shop can tolerate a five-second notification delay. The threshold illustrates how to write a testable requirement. Each Lab sets its own threshold based on its business constraints.
 
 ```gherkin
 Feature: Pickup notifications
@@ -59,66 +60,66 @@ Feature: Pickup notifications
     And customer 102 sees "Preparing" throughout those 5 seconds
 ```
 
-从店员操作成功开始计时，记录两个页面的状态变化。即使 101 很快更新，也要观察完 102 的整个时间窗口，才能发现短暂误通知。给每次运行创建独立订单，示例中的编号可以是测试别名。
+Start timing when the barista's operation succeeds and record status changes on both pages. Even if order 101 updates quickly, observe order 102 for the full window to catch brief incorrect notifications. Create fresh orders for each run. The example numbers can be test aliases.
 
-**机制实验**回答业务验收无法单独证明的问题。例如，顾客断网后看到正确的最终状态，是否说明漏掉的每条事件都得到了补发？
+**Mechanism experiments** answer questions that business acceptance alone cannot settle. For example, if a customer sees the correct final state after a disconnect, were all missed events replayed?
 
-| 步骤 | 操作 | 预期证据 |
+| Step | Action | Expected evidence |
 | --- | --- | --- |
-| 准备 | 顾客订阅订单，收到事件 1 | 记录事件编号和首次连接 |
-| 制造故障 | 仅切断顾客的事件流，保持页面打开，阻止重连成功 | 服务端仍可接受店员操作 |
-| 改变状态 | 店员触发事件 2 和 3 | 服务端已保存两条记录，顾客尚未收到 |
-| 恢复 | 恢复网络，让原 EventSource 自动重连 | 请求携带 `Last-Event-ID: 1`，随后按顺序收到 2、3 |
-| 清理 | 撤销故障，关闭测试环境 | 恢复正常网络，删除测试数据 |
+| Set up | The customer subscribes to the order and receives event 1. | Record the event ID and the initial connection. |
+| Inject a fault | Interrupt only the customer's event stream at the network level. Drop the connection and block reconnect attempts without returning an HTTP response. Keep the page open and leave the original `EventSource` active. | The server can still accept the barista's operations. |
+| Change state | The barista triggers events 2 and 3. | The server has stored both events and the customer has yet to receive them. |
+| Recover | Restore network access for the customer's event stream and let the original `EventSource` reconnect automatically. | The reconnect request carries `Last-Event-ID: 1`, followed by delivery of events 2 and 3 in order. |
+| Clean up | Remove the fault and shut down the test environment. | Normal network connectivity is restored and test data is deleted. |
 
-自动断言同时检查重连请求和收到的事件序列。只更新最终状态的实现也可能通过业务验收，但会在这个补发实验里暴露差异。若业务本身要求每次变化都可追溯，就把这项要求写进共享用例，所有实现都必须满足。
+Automated assertions check both the reconnect request and the sequence of received events. An implementation that updates only the final state may pass business acceptance. This replay experiment reveals the difference. If the business requires every change to be traceable, add that requirement to the shared scenarios so every implementation must satisfy it.
 
-## 4. 本地操作约定
+## 4. Local operations
 
-建议先用 Docker Compose。应用、依赖和验收工具都在容器里运行。每个 Lab 提供可复制的完整命令。下表定义操作语义，具体命令可以直接使用 Compose。
+Start with Docker Compose. Run the application, its dependencies, and the acceptance tools in containers. Each Lab should provide complete commands that readers can copy and run. The table defines what each operation does. Compose commands can provide the interface directly.
 
-| 操作 | 成功时应满足的条件 |
+| Operation | Expected result |
 | --- | --- |
-| 启动 | 一次启动选定实现的整套依赖，等待服务可用，显示入口。省略实现时采用 README 标明的默认值。 |
-| 并排启动 | 每种实现使用独立的 Compose 项目名、宿主端口、网络和数据卷。端口冲突时给出可选端口，保留已运行的环境。 |
-| 暂停 / 恢复 | 停止服务并保留实验状态，再启动后可以继续。需要跨进程恢复的业务进度写入实验专属存储。客户端按协议重连。 |
-| 关闭 | 一次移除选定环境的容器、网络和实验数据卷。重复关闭安全。保留已有报告和其他运行环境。 |
-| 验证 | 单独创建干净环境，执行验收和机制断言，导出结果。成功或失败都清理本次测试资源。 |
+| Start | Bring up the selected implementation and all its dependencies in one operation, wait for the services to become ready, and show how to access them. Use the default named in the README if no implementation is selected. |
+| Start side by side | Give each implementation its own Compose project name, host ports, networks, and volumes. If a port conflicts, offer an alternative and leave running environments intact. |
+| Pause and resume | Stop services while preserving experiment state so work can continue after restart. Store business progress that must survive process restarts in storage dedicated to the experiment. Clients reconnect according to their protocol. |
+| Shut down | Remove the selected environment's containers, networks, and experiment volumes in one operation. Repeating shutdown is safe. Keep existing reports and other running environments. |
+| Verify | Create a separate clean environment, run the acceptance tests and mechanism assertions, and export the results. Clean up the resources for that run whether it passes or fails. |
 
-可以用 Compose 的 `stop` 和 `start` 保留容器与数据卷，用限定项目名的 `down --volumes --remove-orphans` 关闭环境。实验数据采用项目专属卷，绑定宿主目录和外部卷中的数据需要另行处理。
+Use Compose `stop` and `start` to preserve containers and volumes. To shut down, target the project by name and run `down --volumes --remove-orphans`. Keep experiment data in project-specific volumes. Data in bind-mounted host directories or external volumes needs separate cleanup.
 
-**生命周期验收**。同时启动 SSE 和轮询，在 SSE 中创建一笔订单，确认轮询环境看不到它。暂停再恢复 SSE，订单仍在。关闭并重建 SSE，订单消失，轮询环境继续工作。只有一种实现时用同一实现的两个独立实例检查隔离。
+**Lifecycle acceptance.** Start SSE and polling side by side. Create an order in SSE and confirm that it is absent from the polling environment. Pause and resume SSE and check that the order is still there. Shut down and recreate SSE, then confirm the order is gone and polling still works. If there is only one implementation, test isolation between two independent instances of it.
 
-## 5. 验证与技术取舍
+## 5. Verification and technical trade-offs
 
-CI 按 Lab 和实现分别报告结果。本地与 CI 复用验证入口。改动共享场景时跑该 Lab 的所有实现，改动共用验证工具时覆盖所有受影响的 Lab。零场景、未定义步骤、跳过核心用例和断言失败都应让对应验证失败。失败报告保留场景、实现、实际结果和相关日志。
+CI reports results separately for each Lab and implementation. Use the same verification entry point locally and in CI. Run all implementations of a Lab when a shared scenario changes, and cover every affected Lab when shared verification tools change. Running zero scenarios, encountering undefined steps, skipping core scenarios, or failing an assertion should fail the corresponding verification. Failure reports should retain the scenario, implementation, actual result, and relevant logs.
 
-每份实验记录至少包含以下内容。
+Each experiment record should include at least the following.
 
-| 记录项 | 实时通知示例 |
+| Item | Real-time notification example |
 | --- | --- |
-| 问题和预测 | 订单很少变化时，维持连接和周期查询各需要哪些资源？ |
-| 控制条件 | 相同的订阅人数、事件时间表、观测窗口、资源限制和网络条件。注明轮询周期、心跳间隔。 |
-| 观测指标 | 从店员操作成功到顾客页面更新的延迟、请求数、活跃连接数、传输字节数、漏通知数。 |
-| 证据 | 保存版本、运行参数、样本量、观察日志及测量结果。区分实测、计算和待验证假设。 |
-| 结论 | 在哪些延迟要求和负载下会选当前方案？哪个条件变化会让你重新考虑？ |
+| Question and prediction | When orders change infrequently, what resources do persistent connections and periodic polling each require? |
+| Controls | Use the same subscriber count, event schedule, observation window, resource limits, and network conditions. Record the polling and heartbeat intervals. |
+| Metrics | Time from a successful barista operation to the customer's page update, request count, active connections, bytes transferred, and missed notifications. |
+| Evidence | Save the version, run parameters, sample size, observation logs, and measurements. Distinguish measurements, calculations, and hypotheses that still need testing. |
+| Conclusion | Under what latency requirements and load would you choose this approach? What change in conditions would make you reconsider? |
 
-一个实现也能做有意义的实验。例如固定订单事件频率，逐步增加空闲订阅者，测连接数和内存如何变化。添加第二种实现后，使用同一份输入分别运行。并排启动适合观察交互，性能比较建议分开运行，减少资源争用。
+A single implementation can support a meaningful experiment. For example, hold the order event rate constant, gradually add idle subscribers, and measure how connection count and memory usage change. Once a second implementation is available, run each implementation with the same inputs. Run them side by side to observe interactions. Run performance comparisons separately to reduce resource contention.
 
-## 6. 可选 AWS 实验
+## 6. Optional AWS experiments
 
-先写出需要云环境才能回答的问题，例如负载均衡后，重连落到另一个实例时还能否补齐事件。用 CDK 声明实验资源，列出目标账户、区域、共享依赖、计费资源和预计运行时长。
+Start with a question that requires a cloud environment. For example, can the client recover missed events if the load balancer sends the reconnect request to a different instance? Define the experiment resources with CDK and list the target account, region, shared dependencies, billable resources, and expected run time.
 
-1. 手动查看变更并部署，记录栈名、资源标识和访问入口。
-2. 运行相关业务验收与云端实验，保存证据。说明本地和 AWS 拓扑的差异。
-3. 手动销毁实验栈，检查栈状态，再按资源清单核对仍在计费或按策略保留的资源。记录残留、原因和清理方式。共享依赖单独列出。
+1. Review the changes and deploy manually. Record the stack name, resource identifiers, and access endpoints.
+2. Run the relevant business acceptance tests and cloud experiments and save the evidence. Explain how the local and AWS topologies differ.
+3. Destroy the experiment stack manually and check its status. Use the resource inventory to identify anything still incurring charges or retained by policy. Record what remains, why, and how to clean it up. List shared dependencies separately.
 
-## 7. 新增 Lab 的完成检查
+## 7. New Lab completion checklist
 
-- [ ] 一个明确的设计问题，有具体角色、约束和可观察的成功条件。
-- [ ] 至少一个完整实现能在本地一键启动，能暂停、恢复、关闭并从空数据重新开始。
-- [ ] 每种实现都在 CI 中执行并通过同一套核心 Gherkin 用例。
-- [ ] 能沿一次真实操作追踪关键代码，解释状态保存在哪里以及故障后如何恢复。
-- [ ] 至少一个可复现实验，写明输入、步骤、预期现象和清理方法，关键机制有自动断言。
-- [ ] 有依据实验结果写出的技术取舍，说明结论适用的条件和仍待验证的问题。
-- [ ] 有 AWS 实验时，提供 CDK 手动部署、销毁和残留检查步骤。
+- [ ] The Lab poses one clear design question with concrete roles, constraints, and observable success criteria.
+- [ ] At least one complete implementation starts locally with one command. It can pause, resume, shut down, and restart with no existing data.
+- [ ] Every implementation runs and passes the same core Gherkin scenarios in CI.
+- [ ] A reader can trace a real operation through the key code and explain where state is stored and how the system recovers from a failure.
+- [ ] At least one reproducible experiment specifies inputs, steps, expected observations, and cleanup. Automated assertions verify the key mechanisms.
+- [ ] The technical trade-offs are grounded in the experiment results and identify where the conclusions apply and what still needs testing.
+- [ ] Any AWS experiment includes steps to deploy and destroy the CDK stack manually and check for leftover resources.
