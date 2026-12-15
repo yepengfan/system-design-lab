@@ -1,0 +1,29 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")"
+. ./compose-command
+
+project=${WHITEBOARD_PROJECT:-whiteboard-lab}
+port=${WHITEBOARD_PORT:-8766}
+
+local_compose() {
+  compose -p "$project" -f implementations/websocket/compose.yaml -f implementations/websocket/compose.local.yaml "$@"
+}
+
+case "${1:-up}" in
+  up)
+    local_compose up --build --wait --wait-timeout 60
+    printf 'Whiteboard: http://127.0.0.1:%s/\n' "$port"
+    ;;
+  pause) local_compose stop ;;
+  resume)
+    local_compose start --wait --wait-timeout 60
+    printf 'Whiteboard: http://127.0.0.1:%s/\n' "$port"
+    ;;
+  down) local_compose down --volumes --remove-orphans ;;
+  *)
+    printf 'Usage: %s [up|pause|resume|down]\n' "$0" >&2
+    exit 2
+    ;;
+esac

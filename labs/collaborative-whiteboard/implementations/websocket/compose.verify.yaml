@@ -1,0 +1,12 @@
+services:
+  verify:
+    build:
+      context: ../..
+      dockerfile: implementations/websocket/tests/Dockerfile
+    init: true
+    user: "${WHITEBOARD_VERIFY_UID:-1000}:${WHITEBOARD_VERIFY_GID:-1000}"
+    environment:
+      BOARD_URL: http://app:8080
+      HOME: /tmp
+    volumes:
+      - "${WHITEBOARD_REPORTS:?Set the verification report path}:/lab/.reports"
