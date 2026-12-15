@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "$0")"
+
+if [[ "${1:-sse}" != sse || $# -gt 1 ]]; then
+  echo "Usage: $0 [sse]" >&2
+  exit 2
+fi
+
+if docker compose version >/dev/null 2>&1; then
+  compose_command=(docker compose)
+else
+  compose_command=(docker-compose)
+fi
+
+mkdir -p .reports
+reports=$(mktemp -d "$PWD/.reports/sse.XXXXXXXX")
+suffix=$(basename "$reports" | tr '[:upper:]' '[:lower:]' | cut -d. -f2)
+project="pickup-verify-$suffix"
+peer="$project-peer"
+files=(-f implementations/sse/compose.yaml -f implementations/sse/tests/compose.yaml)
+main() { "${compose_command[@]}" "${files[@]}" -p "$project" "$@"; }
+other() { "${compose_command[@]}" "${files[@]}" -p "$peer" "$@"; }
+cleanup() {
+  local result=$?
+  trap - EXIT
+  set +e
+  main logs --no-color > "$reports/app.log" 2>&1
+  other logs --no-color > "$reports/peer.log" 2>&1
+  main down --volumes --remove-orphans >> "$reports/cleanup.log" 2>&1 || result=1
+  other down --volumes --remove-orphans >> "$reports/cleanup.log" 2>&1 || result=1
+  echo "Reports: $reports"
+  exit "$result"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+main build app acceptance 2>&1 | tee "$reports/build.log"
+main up -d --wait app
+main run --rm --no-deps -v "$reports:/reports" acceptance sh -ec '
+  ruff check shared acceptance features implementations/sse
+  mypy --strict shared implementations/sse/src implementations/sse/tests/tcp_gate.py acceptance/browser.py
+  behave --no-capture --format=pretty --outfile=/reports/business.txt --format=json --outfile=/reports/business.json features
+  behave --no-capture --format=pretty --outfile=/reports/replay.txt --format=json --outfile=/reports/replay.json implementations/sse/tests/features
+  python acceptance/check_results.py /reports/business.json /reports/replay.json
+' 2>&1 | tee "$reports/verification.log"
+
+probe() {
+  local instance=$1
+  shift
+  "$instance" exec -T app python - "$@" < implementations/sse/tests/lifecycle.py
+}
+lifecycle() {
+  local first second
+  # Reuse the built app layer in a second project with its own network and volume.
+  other up -d --wait --build app
+  first=$(probe main create Avery)
+  second=$(probe other create Jordan)
+  probe main absent "$second"
+  probe other absent "$first"
+  main stop app
+  main start --wait app
+  probe main present "$first"
+  main logs --no-color > "$reports/before-recreate.log"
+  main down --volumes --remove-orphans
+  main up -d --wait app
+  probe main absent "$first"
+  probe other present "$second"
+  echo "Lifecycle passed: isolated data, durable state and replay after restart, fresh data after teardown."
+}
+lifecycle 2>&1 | tee "$reports/lifecycle.log"
