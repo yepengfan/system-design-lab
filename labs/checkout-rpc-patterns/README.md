@@ -51,6 +51,6 @@ Quotes use deterministic local delays so the experiment can establish message or
 
 ## Verification
 
-`./verify grpc` builds isolated app and browser-test containers, runs Ruff and mypy, exercises native RPCs directly, runs all Gherkin scenarios through Chromium, captures both viewport sizes, and checks lifecycle isolation with a second instance. Each run exports a new folder under `.reports/` and removes its own containers, networks, and volumes. Reports include JUnit XML, screenshots, lifecycle output and service logs. Shared CI discovery is pending. A skipped shared workflow does not represent a passing Lab run.
+`./verify grpc` builds isolated app and browser-test containers, runs Ruff and mypy, exercises native RPCs directly, runs all Gherkin scenarios through Chromium, captures both viewport sizes, and checks lifecycle isolation with a second instance. Each run exports a new folder under `.reports/` and removes its own containers, networks, and volumes. Reports include JUnit XML, screenshots, lifecycle output and service logs. The Validate workflow runs the same command in the Lab matrix and publishes the reports as an artifact.
 
 [Implementation entry points](implementations/grpc/README.md)

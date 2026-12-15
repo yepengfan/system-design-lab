@@ -74,7 +74,7 @@ compose -p "$peer" up --no-build -d --wait --wait-timeout 60
     browser "$peer" empty 1001
     browser "$peer" create 1002
     compose -p "$project" stop
-    compose -p "$project" start --wait --wait-timeout 60
+    compose -p "$project" up --no-build --no-recreate -d --wait --wait-timeout 60
     browser "$project" survives 1001
     compose -p "$project" logs --no-color >> "$CHECKOUT_REPORTS/services.log"
     compose -p "$project" down --volumes --remove-orphans
