@@ -1,0 +1,90 @@
+#!/bin/sh
+set -eu
+
+if [ "$#" -ne 1 ] || [ "$1" != grpc ]; then
+    echo "Usage: ./verify grpc" >&2
+    exit 2
+fi
+cd "$(dirname "$0")"
+mkdir -p .reports
+CHECKOUT_REPORTS=$(mktemp -d "$PWD/.reports/grpc-XXXXXXXX")
+suffix=$(basename "$CHECKOUT_REPORTS" | tr '[:upper:]' '[:lower:]')
+project="checkout-$suffix"
+peer="$project-peer"
+CHECKOUT_PORT=0
+CHECKOUT_IMAGE="$project-app:local"
+CHECKOUT_VERIFY_IMAGE="$project-verify:local"
+export CHECKOUT_REPORTS CHECKOUT_PORT CHECKOUT_IMAGE CHECKOUT_VERIFY_IMAGE
+
+compose() {
+    if command -v docker-compose >/dev/null 2>&1; then
+        docker-compose -f implementations/grpc/compose.yaml "$@"
+    else
+        docker compose -f implementations/grpc/compose.yaml "$@"
+    fi
+}
+
+cleanup() {
+    result=$?
+    trap - EXIT
+    failed=0
+    for environment in "$project" "$peer"; do
+        compose -p "$environment" logs --no-color >> "$CHECKOUT_REPORTS/services.log" 2>&1 || true
+        compose -p "$environment" down --volumes --remove-orphans || failed=1
+    done
+    for image in "$CHECKOUT_VERIFY_IMAGE" "$CHECKOUT_IMAGE"; do
+        if docker image inspect "$image" >/dev/null 2>&1; then
+            docker image rm --no-prune "$image" >/dev/null || failed=1
+        fi
+    done
+    echo "Reports stored in $CHECKOUT_REPORTS"
+    if [ "$result" -ne 0 ]; then exit "$result"; fi
+    exit "$failed"
+}
+
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+compose -p "$project" --profile verify build checkout verify
+compose -p "$project" up --no-build -d --wait --wait-timeout 60
+compose -p "$project" run --rm --no-deps verify sh -ec '
+    ruff check shared src tests features acceptance > "$REPORTS/lint.txt" 2>&1 ||
+        { cat "$REPORTS/lint.txt"; exit 1; }
+    cat "$REPORTS/lint.txt"
+    mypy shared src tests features acceptance > "$REPORTS/types.txt" 2>&1 ||
+        { cat "$REPORTS/types.txt"; exit 1; }
+    cat "$REPORTS/types.txt"
+    pytest -q -rP --junitxml="$REPORTS/native.xml" tests
+    behave --no-skipped --junit --junit-directory "$REPORTS"
+    python acceptance/assert_results.py "$REPORTS"
+    python acceptance/reconnect.py
+    python acceptance/responsive.py
+'
+
+browser() {
+    environment=$1
+    shift
+    compose -p "$environment" run --rm --no-deps verify python acceptance/lifecycle.py "$@"
+}
+
+compose -p "$peer" up --no-build -d --wait --wait-timeout 60
+{
+    browser "$project" create 1001
+    browser "$peer" empty 1001
+    browser "$peer" create 1002
+    compose -p "$project" stop
+    compose -p "$project" up --no-build --no-recreate -d --wait --wait-timeout 60
+    browser "$project" survives 1001
+    compose -p "$project" logs --no-color >> "$CHECKOUT_REPORTS/services.log"
+    compose -p "$project" down --volumes --remove-orphans
+    if docker volume inspect "${project}_trace" >/dev/null 2>&1; then
+        echo "Primary verify volume still exists after down" >&2
+        exit 1
+    fi
+    browser "$peer" survives 1002
+    compose -p "$project" up --no-build -d --wait --wait-timeout 60
+    browser "$project" empty 1001
+    echo "Lifecycle isolation, pause/resume and clean recreation passed"
+} > "$CHECKOUT_REPORTS/lifecycle.txt" 2>&1
+cat "$CHECKOUT_REPORTS/lifecycle.txt"
