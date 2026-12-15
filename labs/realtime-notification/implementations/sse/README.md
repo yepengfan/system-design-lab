@@ -1,5 +1,7 @@
 # SSE implementation
 
+Read the [design patterns](../../architecture/patterns.md) first, then use the [container view](architecture/container.md), [interaction sequences](architecture/sequences.md) and [local deployment view](architecture/deployment.md) alongside the code.
+
 1. The [staff page](src/static/staff.js) sends a JSON request to create an order or advance a specific order version. The [shared rules](../../shared/orders.py) define the sequence `Received → Preparing → Ready`. Each step is a staff action.
 2. The [SQLite store](src/store.py) writes the current state and the corresponding history row in one transaction. Each order has its own event IDs, starting at 1. An advance for a stale order version returns HTTP 409.
 3. The [SSE handler](src/server.py) streams status events for the order identified by the URL. After each advance commits, an in-process signal wakes the stream handlers. Each handler reads its own order's rows in ID order. The history query handles both replay and live delivery, including commits made while an earlier event is being sent.

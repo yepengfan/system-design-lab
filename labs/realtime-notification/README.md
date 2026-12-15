@@ -1,6 +1,15 @@
 # Coffee shop pickup notifications
 
-How can a coffee shop tell each customer when their own drink is ready, within five seconds and without a refresh? Baristas update a pickup board and customers leave their tracking pages open. This Lab uses server-sent events (SSE) for immediate, one-way updates with replay after brief outages. The number of simultaneous open tabs and the importance of seeing every missed transition can change that choice.
+How can a coffee shop tell each customer when their own drink is ready, within five seconds and without a refresh? Baristas update a pickup board and customers leave their tracking pages open. Each page should receive only its own order's updates and recover missed transitions after a brief interruption.
+
+## Learning path
+
+1. [Business constraints and system context](architecture/context.md)
+2. [Design patterns: server push and cursor-based replay](architecture/patterns.md)
+3. [SSE implementation](implementations/sse/README.md), [C4 containers](implementations/sse/architecture/container.md), [interaction sequences](implementations/sse/architecture/sequences.md) and [local deployment](implementations/sse/architecture/deployment.md)
+4. [Reconnect and idle connection experiments](experiments/sse-reconnect.md)
+
+Update the architecture views and pattern discussion alongside any change that affects their architecture, protocol or behavior.
 
 ## Start the lab
 
@@ -34,6 +43,3 @@ PICKUP_PORT=8081 docker compose -f labs/realtime-notification/implementations/ss
 ```
 
 This command runs Python lint and strict type checks for the implementation, the shared business scenario in Chromium, the SSE reconnect scenario, and the Compose lifecycle exercise across two isolated instances. The same command can run in CI once GitHub discovery is wired up. Test services have no host ports. Reports and logs stay in `labs/realtime-notification/.reports/` after the test projects are removed.
-
-- [Follow a staff update through SQLite and the EventSource client](implementations/sse/README.md).
-- [Interrupt a live stream, inspect its replay, and measure idle connection cost](experiments/sse-reconnect.md).
