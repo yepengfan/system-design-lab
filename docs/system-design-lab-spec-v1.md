@@ -10,6 +10,7 @@ Each Lab answers one design question. After reading the Lab and running its expe
 | Business rules | By default, implementations use a Lab-local library for shared business rules. Each implementation runs in its own process, owns its transport, and keeps its runtime state isolated. |
 | Acceptance | All implementations of a Lab share a core set of Gherkin scenarios. CI runs that set against every implementation. |
 | Experiments | Document the steps, expected observations, and cleanup. Verify key mechanisms with separate automated assertions. |
+| Visual technical inspector | Every Lab provides a built-in visual inspector accessible in the running Lab. Learners can trace a business operation through the mechanism and see its result without opening browser DevTools. |
 | Local environment | Containerize the entire environment. Start one implementation by default and support running multiple implementations side by side with separate ports and data. Shutdown clears experiment data by default. Pause and resume preserve progress. |
 | AWS | Introduce CDK when the question involves cloud capabilities or scale. Deploy and destroy manually, then check for leftover resources. |
 | Language | Use English throughout the repository. |
@@ -81,6 +82,10 @@ Start timing when the barista's operation succeeds and record status changes on 
 
 Start changing the order only after observing the `error` event and confirming that the original `EventSource` is in `CONNECTING`. Automated assertions check both the reconnect request and the sequence of received events. An implementation that updates only the final state may pass business acceptance. This replay experiment reveals the difference. If the business requires every change to be traceable, add that requirement to the shared scenarios so every implementation must satisfy it.
 
+**Visual technical inspector.** Show observations from the current run with timing, enough context to link them to the learner's operation, and the details needed to explain the result. In the experiment instructions, say how to open the inspector, what action to take, and what evidence to expect.
+
+For example, an SSE inspector could show connection state, event IDs, and which events replay after a reconnect. A WebSocket inspector could show message directions and payloads. A gRPC inspector could show the method, status, and latency. In a concurrency Lab, the inspector could show which operation acquired a lock, how long another operation waited, and its outcome. Choose the details, layout, and tooling that fit the mechanism.
+
 ## 4. Local operations
 
 Start with Docker Compose. Run the application, its dependencies, and the acceptance tools in containers. Each Lab should provide complete commands that readers can copy and run. The table defines what each operation does. Compose commands can provide the interface directly.
@@ -128,5 +133,6 @@ Start with a question that requires a cloud environment. For example, can the cl
 - [ ] Every implementation runs and passes the same core Gherkin scenarios in CI.
 - [ ] A reader can trace a real operation through the key code and explain where state is stored and how the system recovers from a failure.
 - [ ] At least one reproducible experiment specifies inputs, steps, expected observations, and cleanup. Automated assertions verify the key mechanisms.
+- [ ] In the running Lab, a reader can open the built-in visual inspector, perform a documented business operation, and match the actual observations to the expected evidence. The observations show when it happened, connect it to the relevant mechanism, and show the result without browser DevTools.
 - [ ] The technical trade-offs are grounded in the experiment results and identify where the conclusions apply and what still needs testing.
 - [ ] Any AWS experiment includes steps to deploy and destroy the CDK stack manually and check for leftover resources.
