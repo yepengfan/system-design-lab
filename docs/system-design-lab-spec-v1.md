@@ -8,6 +8,7 @@ Each Lab answers one design question. After reading the Lab and running its expe
 | --- | --- |
 | Organization | Each Lab addresses one design question and uses a concrete business scenario to explain its constraints. One locally runnable implementation with a reproducible experiment is enough to deliver a Lab. Add implementations when the question calls for them. |
 | Learning path | Start with the business use case, design question, and constraints. Explain the architectural design patterns, map them to concrete implementations, then test a prediction in an experiment and examine the evidence. |
+| Reusable patterns | Use one `patterns/<slug>/README.md` per pattern. See [Server Push](../patterns/server-push/README.md). |
 | Business rules | By default, implementations use a Lab-local library for shared business rules. Each implementation runs in its own process, owns its transport, and keeps its runtime state isolated. |
 | Acceptance | All implementations of a Lab share a core set of Gherkin scenarios. CI runs that set against every implementation. |
 | Experiments | Document the steps, expected observations, and cleanup. Verify key mechanisms with separate automated assertions. |
@@ -33,11 +34,21 @@ Near the top of the Lab README, link the learning path in reading order using En
 
 ### Explain the patterns before the implementation
 
+Give each reusable pattern five sections.
+
+- **Problem** explains the recurring need.
+- **Solution** states the general approach.
+- **How It Works** describes the participants and their interactions.
+- **Trade-offs** explains when the pattern fits and when to choose alternatives.
+- **Examples** shows a concrete use, which can link to an existing Lab.
+
+Use a diagram where it clarifies behavior and a sequence diagram for communication. A separate experiment for a reusable pattern is optional. Keep each Lab's application of the pattern and its design choices in `architecture/patterns.md`.
+
 In `architecture/patterns.md`, describe each pattern's recurring problem and the forces that shape the choice, such as latency, isolation, recovery, or cost. Name the participants, responsibilities, and interactions in technology-independent terms. Explain why the pattern fits the Lab, what trade-offs it introduces, where it fails, and which alternative you would choose if a constraint changed.
 
 A pattern describes how responsibilities and interactions solve a recurring problem. A protocol defines the rules for exchanging messages. A library supplies code the application calls, and a framework supplies structure and lifecycle for application code. One pattern can use several technologies, and one solution can combine several patterns. For example, a replay cursor can travel in an SSE reconnect header or in a WebSocket message.
 
-For each pattern, name the implementation that uses it and trace the relevant interactions to named Gherkin scenarios, experiment steps, and signals the running inspector actually shows. Let learners predict what they will observe and check a trade-off. Label alternatives as candidates and identify the condition that would make each worth trying. The pattern layer lives in the Lab documentation. The runtime still follows the implementation's own boundaries.
+For each pattern used in the Lab, name the implementation that uses it and trace the relevant interactions to named Gherkin scenarios, experiment steps, and signals the running inspector actually shows. Let learners predict what they will observe and check a trade-off. Label alternatives as candidates and identify the condition that would make each worth trying. The runtime still follows the implementation's own boundaries.
 
 | Use case and constraint | Patterns and concrete solution | Experiment and evidence | Alternative and when to consider it |
 | --- | --- | --- | --- |
