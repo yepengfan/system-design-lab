@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rank 990 | Latency exercise</title>
+<style>
+  :root {
+    color-scheme: light;
+    font: 100%/1.55 system-ui, sans-serif;
+    color: #192d39;
+    background: #edf3f3;
+    --muted: #465e69;
+    --line: #c6d4d9;
+    --fast: #09695f;
+    --slow: #a33c17;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-variant-numeric: tabular-nums; }
+  main {
+    max-width: 54rem;
+    margin: clamp(.75rem, 5vw, 3rem) auto;
+    padding: clamp(1rem, 4vw, 2.5rem);
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+  }
+  h1 { font-size: clamp(1.65rem, 5vw, 2.65rem); line-height: 1.12; margin: 0; }
+  h2 { font-size: 1.15rem; margin: 0; }
+  p { margin: .65rem 0 0; }
+  header p, figcaption, .note { color: var(--muted); }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: .65rem 1.2rem;
+    margin: 1.2rem 0;
+    padding: .95rem;
+    border-radius: .65rem;
+    background: #eef6f5;
+  }
+  .metrics dt { font-size: .9rem; color: var(--muted); }
+  .metrics dd { margin: 0; font-size: clamp(1.25rem, 3.8vw, 1.8rem); font-weight: 700; }
+  .prediction { margin: 1.35rem 0; padding-left: .9rem; border-left: 3px solid var(--fast); }
+  .controls { display: grid; gap: .6rem 1.2rem; }
+  .control { display: flex; justify-content: space-between; gap: .5rem; color: var(--muted); }
+  label, .value { color: #192d39; font-weight: 650; }
+  input[type=range] { display: block; width: 100%; min-height: 2rem; margin: .25rem 0; accent-color: var(--fast); }
+  .buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+  button {
+    min-height: 2.75rem;
+    padding: .4rem .85rem;
+    font: inherit;
+    color: inherit;
+    border: 1px solid #81949b;
+    border-radius: .45rem;
+    background: white;
+    cursor: pointer;
+  }
+  button:hover { background: #e4efee; }
+  button[aria-pressed=true] { background: #164d49; color: white; border-color: #164d49; }
+  :focus-visible { outline: 3px solid #285cc4; outline-offset: 3px; }
+  figure { margin: 1.35rem 0 .8rem; }
+  figcaption { font-size: .94rem; margin-top: .5rem; }
+  .note { font-size: .9rem; }
+  @media (max-width: 56rem) { main { margin-inline: .65rem; } }
+
+  .legend { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; margin: .55rem 0 1.75rem; }
+  .key { display: inline-block; width: 1em; height: .8em; margin-right: .25rem; border-radius: .13rem; }
+  .key, #ranks span { background: var(--fast); border: 1px solid var(--fast); }
+  .key.slow, #ranks .slow {
+    background: repeating-linear-gradient(135deg, var(--slow) 0 3px, white 3px 5px);
+    border-color: var(--slow);
+  }
+  #ranks { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); gap: clamp(2px, .6vw, 5px); }
+  #ranks span { position: relative; height: 2rem; border-radius: .15rem; }
+  #ranks .p99 { outline: 2px solid #192d39; outline-offset: 1px; }
+  #ranks .p99::before {
+    content: "P99";
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + .2rem);
+    transform: translateX(-50%);
+    font: 700 .75rem system-ui, sans-serif;
+  }
+  .axis { display: grid; grid-template-columns: repeat(20, minmax(0, 1fr)); font-size: .79rem; color: var(--muted); }
+  .axis span:nth-child(2) { grid-column: 8 / 13; text-align: center; font-weight: 700; }
+  .axis span:last-child { grid-column: 16 / 21; text-align: right; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Which order sets P99?</h1>
+    <p>In this synthetic batch, all 1,000 orders arrive. Fast orders take 40 ms and slow orders take 6,040 ms.</p>
+  </header>
+
+  <section class="prediction" aria-labelledby="prediction">
+    <h2 id="prediction">Make a prediction</h2>
+    <p>Start with 10 slow orders. If one more order is slow, what happens to the mean, P99 and the share delivered within five seconds?</p>
+  </section>
+
+  <div class="control">
+    <label for="count">Slow orders</label>
+    <span class="value" id="count-value" aria-hidden="true"></span>
+  </div>
+  <input id="count" type="range" min="0" max="20" step="1" value="10">
+  <div class="buttons" role="group" aria-label="Slow order presets">
+    <button type="button" data-count="0">0 slow</button>
+    <button type="button" data-count="10">10 slow</button>
+    <button type="button" data-count="11">11 slow</button>
+    <button type="button" data-count="20">20 slow</button>
+    <button type="button" id="reset">Reset</button>
+  </div>
+
+  <dl class="metrics">
+    <div><dt>Mean latency</dt><dd id="mean"></dd></div>
+    <div><dt>Nearest-rank P99</dt><dd id="p99"></dd></div>
+    <div><dt>Within five seconds</dt><dd id="within"></dd></div>
+  </dl>
+
+  <figure aria-labelledby="ranks-title">
+    <h2 id="ranks-title">Last 20 orders, sorted by latency</h2>
+    <div class="legend">
+      <span><i class="key" aria-hidden="true"></i> Fast · 40 ms</span>
+      <span><i class="key slow" aria-hidden="true"></i> Slow · 6,040 ms</span>
+    </div>
+    <div id="ranks" aria-hidden="true"></div>
+    <div class="axis" aria-hidden="true"><span>981</span><span>990</span><span>1,000</span></div>
+    <figcaption>Ranks 1–980 are always fast. The outline marks the 990th observation.</figcaption>
+  </figure>
+  <p id="result" role="status"></p>
+  <noscript><p>Enable JavaScript for the controls. With 10 slow orders, P99 is 40 ms. With 11, P99 is 6,040 ms.</p></noscript>
+</main>
+<script>
+  const count = document.getElementById('count');
+  const presets = document.querySelectorAll('button[data-count]');
+  const rankCells = Array.from({ length: 20 }, (_, index) => {
+    const cell = document.createElement('span');
+    cell.classList.toggle('p99', index === 9);
+    document.getElementById('ranks').append(cell);
+    return cell;
+  });
+
+  function render() {
+    const slow = count.valueAsNumber;
+    const fast = 1000 - slow;
+    const p99 = fast >= 990 ? '40' : '6,040';
+    const mean = 40 + 6 * slow;
+    const within = (fast / 10).toFixed(1) + '%';
+
+    document.getElementById('count-value').textContent = slow + ' of 1,000';
+    document.getElementById('mean').textContent = mean + ' ms';
+    document.getElementById('p99').textContent = p99 + ' ms';
+    document.getElementById('within').textContent = within;
+    document.getElementById('result').textContent =
+      'Rank 990 takes ' + p99 + ' ms. ' + slow + ' orders miss the deadline. Mean: ' +
+      mean + ' ms. On time: ' + within + '.';
+
+    rankCells.forEach((cell, index) => cell.classList.toggle('slow', index + 981 > fast));
+    presets.forEach(button => button.setAttribute('aria-pressed', Number(button.dataset.count) === slow));
+  }
+
+  count.addEventListener('input', render);
+  presets.forEach(button => button.addEventListener('click', () => {
+    count.value = button.dataset.count;
+    render();
+  }));
+  document.getElementById('reset').addEventListener('click', () => {
+    count.value = count.defaultValue;
+    render();
+  });
+  render();
+</script>
+</body>
+</html>

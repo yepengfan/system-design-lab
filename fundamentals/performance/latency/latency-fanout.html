@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Waiting for every store | Latency exercise</title>
+<style>
+  :root {
+    color-scheme: light;
+    font: 100%/1.55 system-ui, sans-serif;
+    color: #192d39;
+    background: #edf3f3;
+    --muted: #465e69;
+    --line: #c6d4d9;
+    --fast: #09695f;
+    --slow: #a33c17;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-variant-numeric: tabular-nums; }
+  main {
+    max-width: 54rem;
+    margin: clamp(.75rem, 5vw, 3rem) auto;
+    padding: clamp(1rem, 4vw, 2.5rem);
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+  }
+  h1 { font-size: clamp(1.65rem, 5vw, 2.65rem); line-height: 1.12; margin: 0; }
+  h2 { font-size: 1.15rem; margin: 0; }
+  p { margin: .65rem 0 0; }
+  header p, figcaption, .note { color: var(--muted); }
+  .metrics {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    gap: .65rem 1.2rem;
+    margin: 1.2rem 0;
+    padding: .95rem;
+    border-radius: .65rem;
+    background: #eef6f5;
+  }
+  .metrics dt { font-size: .9rem; color: var(--muted); }
+  .metrics dd { margin: 0; font-size: clamp(1.25rem, 3.8vw, 1.8rem); font-weight: 700; }
+  .prediction { margin: 1.35rem 0; padding-left: .9rem; border-left: 3px solid var(--fast); }
+  .controls { display: grid; gap: .6rem 1.2rem; }
+  .control { display: flex; justify-content: space-between; gap: .5rem; color: var(--muted); }
+  label, .value { color: #192d39; font-weight: 650; }
+  input[type=range] { display: block; width: 100%; min-height: 2rem; margin: .25rem 0; accent-color: var(--fast); }
+  .buttons { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+  button {
+    min-height: 2.75rem;
+    padding: .4rem .85rem;
+    font: inherit;
+    color: inherit;
+    border: 1px solid #81949b;
+    border-radius: .45rem;
+    background: white;
+    cursor: pointer;
+  }
+  button:hover { background: #e4efee; }
+  button[aria-pressed=true] { background: #164d49; color: white; border-color: #164d49; }
+  :focus-visible { outline: 3px solid #285cc4; outline-offset: 3px; }
+  figure { margin: 1.35rem 0 .8rem; }
+  figcaption { font-size: .94rem; margin-top: .5rem; }
+  .note { font-size: .9rem; }
+  @media (max-width: 56rem) { main { margin-inline: .65rem; } }
+
+  @media (min-width: 36rem) { .controls { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 35.99rem) {
+    .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .metrics div:last-child { grid-column: 1 / -1; }
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; margin: .5rem 0 .9rem; }
+  .key { display: inline-block; width: 1.2rem; margin-right: .3rem; border-top: 3px solid var(--slow); vertical-align: middle; }
+  .key.correlated { border-top: 3px dashed var(--fast); }
+  .plot {
+    position: relative;
+    margin: 1rem .6rem 0 3.1rem;
+    height: clamp(9rem, 36vw, 15rem);
+    border-left: 1px solid #81949b;
+    border-bottom: 1px solid #81949b;
+    background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 50%;
+  }
+  .plot svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .tick { position: absolute; right: calc(100% + .4rem); transform: translateY(-50%); font-size: .78rem; color: var(--muted); }
+  .tick.middle { top: 50%; }
+  .tick.bottom { top: 100%; }
+  .axis { margin: .3rem .6rem 0 3.1rem; display: flex; justify-content: space-between; font-size: .78rem; color: var(--muted); }
+  path { fill: none; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+  #independent-line { stroke: var(--slow); }
+  #correlated-line { stroke: var(--fast); stroke-dasharray: 5 4; }
+  #cursor { stroke: #52656d; stroke-width: 1; stroke-dasharray: 3 3; }
+  #point {
+    position: absolute;
+    width: .8rem;
+    height: .8rem;
+    border: 2px solid white;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px #192d39;
+    transform: translate(-50%, -50%);
+    background: var(--slow);
+  }
+  #point.correlated { background: var(--fast); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>What if every store must reply?</h1>
+    <p>Each query starts every store request at once. This probability model uses a five-second deadline and assumes zero aggregation overhead.</p>
+  </header>
+
+  <section class="prediction" aria-labelledby="prediction">
+    <h2 id="prediction">Make a prediction</h2>
+    <p>Keep the per-store timeout probability at 1%. What happens as you move from one store to 100? What if the same incident always makes all stores slow together?</p>
+  </section>
+
+  <div class="controls">
+    <div>
+      <div class="control">
+        <label for="stores">Stores</label>
+        <span class="value" id="store-value" aria-hidden="true"></span>
+      </div>
+      <input id="stores" type="range" min="1" max="200" step="1" value="100">
+    </div>
+    <div>
+      <div class="control">
+        <label for="rate">Per-store timeout probability</label>
+        <span class="value" id="rate-value" aria-hidden="true"></span>
+      </div>
+      <input id="rate" type="range" min="0" max="5" step="0.1" value="1">
+    </div>
+  </div>
+  <div class="buttons" role="group" aria-label="Model to highlight">
+    <button type="button" id="independent">Independent</button>
+    <button type="button" id="correlated">Perfectly correlated</button>
+    <button type="button" id="reset">Reset</button>
+  </div>
+
+  <dl class="metrics">
+    <div><dt>Independent</dt><dd id="independent-risk"></dd></div>
+    <div><dt>Perfectly correlated</dt><dd id="correlated-risk"></dd></div>
+    <div><dt>Expected misses per 1,000 (selected model)</dt><dd id="expected"></dd></div>
+  </dl>
+
+  <figure aria-labelledby="plot-title">
+    <h2 id="plot-title">Probability that at least one store misses the deadline</h2>
+    <div class="legend">
+      <span><i class="key" aria-hidden="true"></i> Independent</span>
+      <span><i class="key correlated" aria-hidden="true"></i> Perfectly correlated</span>
+    </div>
+    <div aria-hidden="true">
+      <div class="plot">
+        <span class="tick">100%</span>
+        <span class="tick middle">50%</span>
+        <span class="tick bottom">0%</span>
+        <svg viewBox="0 0 199 100" preserveAspectRatio="none" focusable="false">
+          <path id="independent-line"></path>
+          <path id="correlated-line"></path>
+          <path id="cursor"></path>
+        </svg>
+        <span id="point"></span>
+      </div>
+      <div class="axis"><span>1 store</span><span>Stores queried</span><span>200 stores</span></div>
+    </div>
+    <figcaption>The independent curve rises as more stores are queried when the per-store probability is above zero. The perfectly correlated line stays at the single-store probability. The dot marks the selected model and store count.</figcaption>
+  </figure>
+  <p id="result" role="status"></p>
+  <p class="note">Values are rounded for display. A displayed 100.00% can represent a probability slightly below 100%. These curves are model outputs.</p>
+  <noscript><p>Enable JavaScript for the controls. At 100 stores and 1% per store, the independent model gives 63.40% and perfect correlation gives 1.00%.</p></noscript>
+</main>
+<script>
+  const stores = document.getElementById('stores');
+  const rate = document.getElementById('rate');
+  const independent = document.getElementById('independent');
+  const correlated = document.getElementById('correlated');
+  let highlightCorrelation = false;
+
+  function independentRisk(count, probability) {
+    return -Math.expm1(count * Math.log1p(-probability));
+  }
+
+  function percent(probability) {
+    return (100 * probability).toFixed(2) + '%';
+  }
+
+  function render() {
+    const count = stores.valueAsNumber;
+    const perStore = rate.valueAsNumber / 100;
+    const risk = independentRisk(count, perStore);
+    const selectedRisk = highlightCorrelation ? perStore : risk;
+    const expected = Math.round(1000 * selectedRisk);
+    const x = count - 1;
+
+    document.getElementById('store-value').textContent = count;
+    document.getElementById('rate-value').textContent = rate.valueAsNumber.toFixed(1) + '%';
+    rate.setAttribute('aria-valuetext', rate.value + ' percent');
+    independent.setAttribute('aria-pressed', !highlightCorrelation);
+    correlated.setAttribute('aria-pressed', highlightCorrelation);
+    document.getElementById('independent-risk').textContent = percent(risk);
+    document.getElementById('correlated-risk').textContent = percent(perStore);
+    document.getElementById('expected').textContent = expected.toLocaleString('en-US');
+
+    const curve = Array.from({ length: 200 }, (_, index) => {
+      const y = 100 - 100 * independentRisk(index + 1, perStore);
+      return (index === 0 ? 'M' : 'L') + index + ',' + y;
+    }).join(' ');
+    document.getElementById('independent-line').setAttribute('d', curve);
+    document.getElementById('correlated-line').setAttribute('d', 'M0,' + (100 - 100 * perStore) + 'H199');
+    document.getElementById('cursor').setAttribute('d', 'M' + x + ',0V100');
+
+    const point = document.getElementById('point');
+    point.style.left = (100 * x / 199) + '%';
+    point.style.top = (100 - 100 * selectedRisk) + '%';
+    point.classList.toggle('correlated', highlightCorrelation);
+
+    const explanation = highlightCorrelation
+      ? 'If one store misses, they all miss, so the query has the same risk as one store.'
+      : 'Each additional store gives an independent chance to miss. The query succeeds only when every store replies on time.';
+    document.getElementById('result').textContent =
+      'At ' + count + ' ' + (count === 1 ? 'store' : 'stores') + ': ' +
+      percent(risk) + ' independent, ' + percent(perStore) +
+      ' perfectly correlated. About ' + expected.toLocaleString('en-US') +
+      ' misses per 1,000 in the selected model. ' + explanation;
+  }
+
+  stores.addEventListener('input', render);
+  rate.addEventListener('input', render);
+  independent.addEventListener('click', () => {
+    highlightCorrelation = false;
+    render();
+  });
+  correlated.addEventListener('click', () => {
+    highlightCorrelation = true;
+    render();
+  });
+  document.getElementById('reset').addEventListener('click', () => {
+    highlightCorrelation = false;
+    stores.value = stores.defaultValue;
+    rate.value = rate.defaultValue;
+    render();
+  });
+  render();
+</script>
+</body>
+</html>

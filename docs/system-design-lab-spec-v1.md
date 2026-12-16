@@ -2,6 +2,8 @@
 
 Each Lab answers one design question. After reading the Lab and running its experiments, learners should be able to explain how a business operation flows through the system, what evidence verifies the key mechanisms, and what conditions would change their technical choice.
 
+The independent [Fundamentals reading path](../fundamentals/README.md) explains the principles behind those choices. [Latency](../fundamentals/performance/latency/README.md) is the pilot chapter.
+
 ## Agreed conventions
 
 | Area | Convention |
@@ -236,3 +238,18 @@ Start with a question that requires a cloud environment. For example, can the cl
 - [ ] In the running Lab, a reader can open the built-in visual inspector, perform a documented business operation, and match the actual observations to the expected evidence. The observations show when it happened, connect it to the relevant mechanism, and show the result without browser DevTools.
 - [ ] The technical trade-offs are grounded in the experiment results and identify where the conclusions apply and what still needs testing.
 - [ ] Any AWS experiment includes steps to deploy and destroy the CDK stack manually and check for leftover resources.
+
+## Fundamentals
+
+Organize the index by design concern: Performance, Scalability, Reliability, Availability, Consistency, Durability, Concurrency, Communication, Security, Observability, Cost Efficiency, Maintainability and Operability. Give each concept one canonical article under its main concern, and cross-link from other concerns when relevant. Create a topic directory when it has content.
+
+Name the scenario and the decision it motivates, explain which principle makes a pattern fit, and link to the pattern, technologies, solutions and experiments that let the reader follow the decision into practice. Link to concrete observations where the Lab records them. Use stable revision links to a Lab that is still under review. A pattern may also have a standalone experiment. Existing Labs can add cross-links as they evolve and continue to use their current locations and shared acceptance contracts. Readers can complete a standalone chapter or offline model without running any Lab infrastructure.
+
+| Reading stage | What the article should teach |
+| --- | --- |
+| Understand | State prerequisites and learning objectives. Motivate the concept with a realistic requirement. Define the terms and the boundaries, build intuition, and explain the mechanism with a visualization when it clarifies the idea. |
+| Measure & Apply | Show how to measure the outcome or assess it qualitatively. Name the inputs, units, boundaries, representative conditions and sources of bias. Ask the reader to make a prediction before checking it. Include an interactive model or runnable experiment when manipulation or real observation adds understanding. |
+| Deep Dive | Explain where the model applies. Where math helps, define variables and assumptions, derive the result, and show limits or counterexamples. Link to reputable primary or authoritative references for further study. |
+| Design Decisions | Work through a realistic decision with alternatives, trade-offs and evidence that would change the choice. Address misconceptions with counterexamples, link related knowledge, and include tiered self-assessment with collapsible answer explanations. |
+
+A chapter is ready when a reader can explain the mechanism, reproduce the example or assessment, and defend a decision under stated conditions. Label real observations with their source and scope, synthetic data with its construction, and model outputs with their assumptions. Give visuals a descriptive heading or caption and a text equivalent for the important information. Check links, render the diagrams and math, and verify interactive controls and calculations. For local browser exercises, document how to open them from a clone and make their core information available in text.
