@@ -8,7 +8,7 @@ Each Lab answers one design question. After reading the Lab and running its expe
 | --- | --- |
 | Organization | Each Lab addresses one design question and uses a concrete business scenario to explain its constraints. One locally runnable implementation with a reproducible experiment is enough to deliver a Lab. Add implementations when the question calls for them. |
 | Learning path | Start with the business use case, design question, and constraints. Explain the architectural design patterns, map them to concrete implementations, then test a prediction in an experiment and examine the evidence. |
-| Reusable patterns | Use one `patterns/<slug>/README.md` per pattern. See [Server Push](../patterns/server-push/README.md). |
+| Reusable patterns | Put each pattern in its own directory with a `patterns/<name>/README.md`. See [Server Push](../patterns/server-push/README.md). |
 | Business rules | By default, implementations use a Lab-local library for shared business rules. Each implementation runs in its own process, owns its transport, and keeps its runtime state isolated. |
 | Acceptance | All implementations of a Lab share a core set of Gherkin scenarios. CI runs that set against every implementation. |
 | Experiments | Document the steps, expected observations, and cleanup. Verify key mechanisms with separate automated assertions. |
@@ -32,9 +32,11 @@ Near the top of the Lab README, link the learning path in reading order using En
 
 **To decide what belongs in one Lab**, try reusing the same business acceptance scenarios. A polling implementation of the coffee shop notifications belongs in the same Lab because customers see the same outcome. If two baristas try to claim the same order and only one may succeed, that is a separate concurrency control Lab. Both Labs can use the coffee shop setting.
 
-### Explain the patterns before the implementation
+### Reusable patterns
 
-Give each reusable pattern five sections.
+Keep each pattern directly under `patterns/<name>/` without category folders or metadata. Add an optional `experiment/` only when the mechanism can be checked without a business scenario.
+
+Give `README.md` five sections.
 
 - **Problem** explains the recurring need.
 - **Solution** states the general approach.
@@ -42,7 +44,26 @@ Give each reusable pattern five sections.
 - **Trade-offs** explains when the pattern fits and when to choose alternatives.
 - **Examples** shows a concrete use, which can link to an existing Lab.
 
-Use a diagram where it clarifies behavior and a sequence diagram for communication. A separate experiment for a reusable pattern is optional. Keep each Lab's application of the pattern and its design choices in `architecture/patterns.md`.
+Pattern acceptance has two parts.
+
+- **Knowledge** covers three questions that may appear at the end of the README as a short **Self-check**. Why is the pattern needed? How does it work? When should you avoid it?
+- **Engineering** uses a Gherkin Pattern Contract in `patterns/<name>/contract.feature`. State an observable mechanism and verify it with a standalone experiment or an existing Lab.
+
+A Lab's business contract checks that the customer gets notified. A Pattern Contract for Server Push checks that the server sends the update without a new client request, so polling can pass the business contract and fail the Pattern Contract.
+
+Reuse the same contract across implementations of a pattern, such as Server Push over SSE, WebSocket, or gRPC server streaming.
+
+**Definition of Done**
+
+- [ ] Five-section README.
+- [ ] One diagram of the core mechanism, using a sequence diagram for communication.
+- [ ] One reproducible experiment or linked Lab.
+- [ ] Observable, checkable acceptance criteria in the Pattern Contract.
+- [ ] A Trade-offs section that explains when to choose an alternative.
+
+### Explain the patterns before the implementation
+
+Keep each Lab's application of the pattern and its design choices in `architecture/patterns.md`.
 
 In `architecture/patterns.md`, describe each pattern's recurring problem and the forces that shape the choice, such as latency, isolation, recovery, or cost. Name the participants, responsibilities, and interactions in technology-independent terms. Explain why the pattern fits the Lab, what trade-offs it introduces, where it fails, and which alternative you would choose if a constraint changed.
 
