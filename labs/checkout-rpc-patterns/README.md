@@ -10,7 +10,7 @@ From the repository root, with Docker and Docker Compose available:
 ./lab start grpc
 ```
 
-Open the URL it prints, normally [http://127.0.0.1:8767/](http://127.0.0.1:8767/). If port 8767 is busy, `./lab` picks a free port and says so.
+The checkout opens in your browser, normally at [http://127.0.0.1:8767/](http://127.0.0.1:8767/). If port 8767 is busy, `./lab` picks a free port and says so.
 
 ## Acceptance steps
 
@@ -33,7 +33,7 @@ Then leave the tab open and run `./lab pause grpc` and `./lab resume grpc`. The 
 | `./lab resume grpc` | Continue with the same recorded calls and print the URL. |
 | `./lab stop grpc` | Remove the containers, networks, and recorded calls. |
 
-Resume keeps the previous port when it is free. If it prints a different URL, the open tab cannot follow it, and the new URL starts with an empty Inspector because each tab's calls belong to the address it was opened on. Resume on the previous port to see them again.
+Resume keeps the previous port when it is free. If the port changes, the open tab cannot follow it, and the new page that opens starts with an empty Inspector because each tab's calls belong to the address it was opened on. Resume on the previous port to see them again.
 
 ## Learning path
 

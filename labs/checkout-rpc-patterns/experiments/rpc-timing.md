@@ -2,7 +2,7 @@
 
 **Question.** For each interaction, at which point can the shopper see a result? Expect one product response, delivery options before all carriers finish, a basket summary only after half-close, and cart updates while the shopper can still send actions.
 
-**Controls.** Run `./lab start grpc` from the repository root, open the URL it prints, and use a single checkout tab. The simulated carrier work takes 0.35, 1.35 and 2.45 seconds in parallel. The promotion is scheduled 0.9 seconds after the first oat milk scan in a live cart. These are configured delays. Measured gateway times include local scheduling and processing. Use the 60-second deadline unless testing deadlines and repeat each run three times.
+**Controls.** Run `./lab start grpc` from the repository root. In the page that opens, use a single checkout tab. The simulated carrier work takes 0.35, 1.35 and 2.45 seconds in parallel. The promotion is scheduled 0.9 seconds after the first oat milk scan in a live cart. These are configured delays. Measured gateway times include local scheduling and processing. Use the 60-second deadline unless testing deadlines and repeat each run three times.
 
 | Run | What to do | Evidence in the Inspector |
 | --- | --- | --- |
