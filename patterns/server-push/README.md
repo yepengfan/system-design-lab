@@ -32,11 +32,13 @@ Use periodic polling when the polling interval meets the freshness requirement. 
 
 ## Examples
 
-Verify the [Pattern Contract](contract.feature) with the [SSE coffee shop Lab from PR #8](https://github.com/yepengfan/system-design-lab/blob/b17179a82ae8689b43b4417b5e4c4b34a6a5b964/labs/realtime-notification/README.md). The Lab is still outside `main`. From the repository root at the linked commit, start the Lab with Docker Compose.
+Verify the [Pattern Contract](contract.feature) with the [SSE coffee shop Lab](../../labs/realtime-notification/README.md). From the repository root, start the Lab with Docker Compose.
 
 ```sh
 docker compose -f labs/realtime-notification/implementations/sse/compose.yaml -p pickup up --build --wait
 ```
+
+If port 8080 is already in use, set `PICKUP_PORT` to a free port on the start command and open that port instead. With Colima the conflict may not be reported: the container shows healthy but the browser gets an empty response.
 
 Open the [staff counter](http://127.0.0.1:8080/) and create two orders. Each card's **Open customer view** link opens a separate `/orders/<id>` page on the same port. To capture the full request history, open the browser's **Network** panel for each customer tab and reload it once before changing any orders.
 
@@ -47,16 +49,10 @@ Open the [staff counter](http://127.0.0.1:8080/) and create two orders. Each car
 | Inspect the first customer's EventStream. | The **Preparing** and **Ready** events arrive on the same open request. |
 | Keep the customer tabs open for ten seconds and inspect the request lists. | No new order-status requests appear during the updates or the idle period. |
 
-Measure notification latency from the successful staff action to the visible status change. [Coffee shop pickup scenario](https://github.com/yepengfan/system-design-lab/blob/b17179a82ae8689b43b4417b5e4c4b34a6a5b964/labs/realtime-notification/features/pickup.feature#L2-L7)
+Measure notification latency from the successful staff action to the visible status change. [Coffee shop pickup scenario](../../labs/realtime-notification/features/pickup.feature#L2-L7)
 
 Stop the Lab and remove its test data.
 
 ```sh
 docker compose -f labs/realtime-notification/implementations/sse/compose.yaml -p pickup down --volumes --remove-orphans
 ```
-
-### Self-check
-
-1. Why is Server Push needed?
-2. How does an update reach the client after it subscribes?
-3. When would you choose polling instead?

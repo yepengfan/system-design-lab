@@ -44,10 +44,7 @@ Give `README.md` five sections.
 - **Trade-offs** explains when the pattern fits and when to choose alternatives.
 - **Examples** shows a concrete use, which can link to an existing Lab.
 
-Pattern acceptance has two parts.
-
-- **Knowledge** covers three questions that may appear at the end of the README as a short **Self-check**. Why is the pattern needed? How does it work? When should you avoid it?
-- **Engineering** uses a Gherkin Pattern Contract in `patterns/<name>/contract.feature`. State an observable mechanism and verify it with a standalone experiment or an existing Lab.
+A pattern is accepted only when its Pattern Contract is verified by a standalone experiment or an existing Lab. Write the contract in Gherkin in `patterns/<name>/contract.feature` and state an observable mechanism.
 
 A Lab's business contract checks that the customer gets notified. A Pattern Contract for Server Push checks that the server sends the update without a new client request, so polling can pass the business contract and fail the Pattern Contract.
 
@@ -57,8 +54,8 @@ Reuse the same contract across implementations of a pattern, such as Server Push
 
 - [ ] Five-section README.
 - [ ] One diagram of the core mechanism, using a sequence diagram for communication.
-- [ ] One reproducible experiment or linked Lab.
 - [ ] Observable, checkable acceptance criteria in the Pattern Contract.
+- [ ] One reproducible experiment or linked Lab that verifies the Pattern Contract.
 - [ ] A Trade-offs section that explains when to choose an alternative.
 
 ### Explain the patterns before the implementation
