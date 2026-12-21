@@ -1,0 +1,13 @@
+{
+  "name": "collaborative-whiteboard-lab",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=24"},
+  "scripts": {
+    "start": "node implementations/websocket/src/server.js",
+    "check": "node --test implementations/websocket/tests/*.test.js",
+    "acceptance": "cucumber-js --import acceptance/whiteboard.js --format progress --format json:.reports/acceptance.json features"
+  },
+  "dependencies": {"ws": "8.23.2"},
+  "devDependencies": {"@cucumber/cucumber": "13.3.0", "playwright": "1.60.0"}
+}
