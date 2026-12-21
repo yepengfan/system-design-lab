@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f8f8fc">
+  <title>Collaborative whiteboard | System Design Lab</title>
+  <link rel="stylesheet" href="/board.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="System Design Lab home"><span class="brand-mark" aria-hidden="true">▦</span> System Design Lab</a>
+    <span class="top-divider" aria-hidden="true"></span>
+    <span class="transport">WebSocket</span>
+    <span id="connection" class="connection" role="status" hidden><i></i><span></span></span>
+  </header>
+
+  <main id="lobby" class="lobby">
+    <section class="welcome">
+      <h1>Collaborative<br>whiteboard<span>.</span></h1>
+      <p>Move ideas together in real time. Open the inspector to see how live previews and saved edits travel over one connection.</p>
+      <form id="room-form">
+        <label for="name">Display name</label>
+        <input id="name" name="name" maxlength="24" placeholder="e.g. Alice" required autocomplete="off">
+        <label for="room">Room link or code <small>for joining</small></label>
+        <input id="room" name="room" spellcheck="false" placeholder="Paste an invite link or code" autocomplete="off">
+        <div class="room-buttons">
+          <button class="primary" id="create-room" type="submit" value="create">Create room</button>
+          <button id="join-room" type="submit" value="join">Join room <span aria-hidden="true">↗</span></button>
+        </div>
+        <p id="room-error" class="error" role="alert" hidden></p>
+      </form>
+    </section>
+    <div class="lobby-art dotted" aria-hidden="true">
+      <div class="art-note first"><i></i><i></i><i></i></div>
+      <div class="art-note second"><i></i><i></i></div>
+      <div class="art-note third"><i></i><i></i><i></i></div>
+      <span class="art-pointer one"></span><span class="art-pointer two"></span>
+    </div>
+  </main>
+
+  <main id="workspace" class="workspace" hidden>
+    <div class="workspace-heading">
+      <div>
+        <h1>Whiteboard</h1>
+        <div class="room-meta">Room <code id="room-code"></code><span aria-hidden="true">·</span><span id="people-count"></span></div>
+      </div>
+      <div class="room-actions">
+        <button id="copy-invite" type="button">Copy invite link</button>
+        <a id="open-invite" class="button" target="_blank" rel="noopener">Open participant tab <span aria-hidden="true">↗</span></a>
+        <button id="toggle-inspector" type="button" aria-controls="inspector" aria-expanded="true">Hide inspector</button>
+      </div>
+    </div>
+    <div class="participants-row" aria-label="Participants">
+      <div id="participants"></div>
+      <span id="board-status" role="status"></span>
+    </div>
+    <div class="work-area">
+      <section class="canvas-panel" aria-label="Whiteboard tools and canvas">
+        <form id="note-form" class="note-form">
+          <label class="visually-hidden" for="note-text">Note text</label>
+          <input id="note-text" maxlength="160" placeholder="Write a sticky note…" required autocomplete="off">
+          <fieldset class="swatches"><legend class="visually-hidden">Note color</legend>
+            <label title="Lemon"><input type="radio" name="color" value="lemon" checked><span class="lemon"><span class="visually-hidden">Lemon</span></span></label>
+            <label title="Rose"><input type="radio" name="color" value="rose"><span class="rose"><span class="visually-hidden">Rose</span></span></label>
+            <label title="Mint"><input type="radio" name="color" value="mint"><span class="mint"><span class="visually-hidden">Mint</span></span></label>
+            <label title="Lavender"><input type="radio" name="color" value="lavender"><span class="lavender"><span class="visually-hidden">Lavender</span></span></label>
+          </fieldset>
+          <button class="primary" id="add-note" type="submit"><span aria-hidden="true">＋</span> Add note</button>
+        </form>
+        <div id="canvas" class="canvas dotted" aria-label="Shared canvas">
+          <div id="empty-board" class="empty-board">
+            <span class="empty-icon" aria-hidden="true">＋</span>
+            <strong>Start with a sticky note</strong>
+            <span>Add a note above, then drag it around the board.</span>
+          </div>
+          <div id="notes"></div>
+          <div id="pointers" aria-hidden="true"></div>
+        </div>
+        <div class="canvas-footer"><span id="note-count"></span><span>Drag to move · Arrow keys on the handle</span></div>
+      </section>
+
+      <aside id="inspector" class="inspector" aria-labelledby="inspector-heading">
+        <div class="inspector-head">
+          <h2 id="inspector-heading">Inspector</h2>
+          <span class="revision" id="revision">Waiting for board</span>
+        </div>
+        <div class="inspector-controls">
+          <label><input type="checkbox" id="include-cursors"> Show sampled cursors</label>
+          <button id="clear-log" type="button">Clear</button>
+        </div>
+        <ol id="trace" aria-label="WebSocket activity"></ol>
+        <p class="trace-empty" id="trace-empty">Drag a note to see its preview, commit and acknowledgement here.</p>
+      </aside>
+    </div>
+  </main>
+  <script type="module" src="/board.js"></script>
+</body>
+</html>
