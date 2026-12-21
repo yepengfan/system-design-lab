@@ -1,0 +1,8 @@
+services:
+  app:
+    ports: !reset []
+  verify:
+    build: ./tests
+    init: true
+    environment:
+      LAB_URL: http://app:8080

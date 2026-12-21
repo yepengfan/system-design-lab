@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Polling: Realtime Updates</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body class="pattern">
+  <nav aria-label="Pages">
+    <span>Realtime Updates</span>
+    <a href="/">Compare</a>
+    <a href="/server-push">Server Push</a>
+    <a href="/polling" aria-current="page">Polling</a>
+  </nav>
+
+  <div class="intro">
+    <h1>Polling</h1>
+    <p><b>Problem</b> The server's state will change at some unknown moment, and the server has no way to reach the client.</p>
+    <p><b>Idea</b> The client asks for the current state on a timer, and the server only answers.</p>
+  </div>
+
+  <div class="controls">
+    <button id="change" class="primary" type="button">Change state</button>
+    <p id="story" role="status"></p>
+  </div>
+
+  <main>
+    <section class="panel" id="polling" aria-labelledby="polling-title">
+      <header>
+        <h2 id="polling-title">Watch it happen</h2>
+        <div class="mechanism">
+          <label for="interval">Ask every</label>
+          <input id="interval" type="range" min="0.5" max="10" step="0.5" value="3">
+          <output for="interval">3 s</output>
+        </div>
+      </header>
+      <div class="live"></div>
+    </section>
+
+    <aside class="panel">
+      <section>
+        <h2>What it costs</h2>
+        <p class="cost" id="cost"></p>
+        <p id="interval-cost"></p>
+        <p>Asking more often shortens the wait and adds requests.</p>
+      </section>
+      <section>
+        <h2>Fits when</h2>
+        <ul>
+          <li>Learning about a change a little late is fine.</li>
+          <li>Only the latest state matters.</li>
+          <li>You want each request to stand alone, so any server can answer it.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>Does not fit when</h2>
+        <ul>
+          <li>Clients must know right away.</li>
+          <li>Clients must see every change, including short-lived ones.</li>
+        </ul>
+      </section>
+      <p class="more"><a href="/">Back to the comparison</a>
+        <a href="https://github.com/yepengfan/system-design-lab/blob/main/patterns/polling/README.md" target="_blank" rel="noreferrer">Pattern notes on GitHub</a></p>
+    </aside>
+  </main>
+  <noscript>This page needs JavaScript.</noscript>
+</body>
+</html>
