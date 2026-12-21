@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#193d34">
+  <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/site.css">
+  <script type="module" src="/static/staff.js"></script>
+  <title>Staff counter | Good Cup Coffee</title>
+</head>
+<body>
+  <header class="masthead">
+    <div class="frame header-inner">
+      <span class="brand"><img src="/static/mark.svg" alt="" width="36" height="36"> Good Cup Coffee</span>
+      <span class="view-label">Staff counter</span>
+    </div>
+  </header>
+  <main class="frame">
+    <div class="intro">
+      <h1>Pickup counter</h1>
+      <p>Create an order, then update it as the drink moves through the bar.</p>
+    </div>
+    <div class="counter">
+      <section class="panel new-order" aria-labelledby="new-title">
+        <h2 id="new-title">New order</h2>
+        <form id="new-order">
+          <label for="customer">Customer name</label>
+          <input id="customer" name="customer" placeholder="e.g. Avery" required maxlength="60">
+          <label for="drink">Drink</label>
+          <input id="drink" name="drink" list="menu" placeholder="e.g. Flat white" required maxlength="60">
+          <datalist id="menu">
+            <option value="Flat white"></option>
+            <option value="Iced latte"></option>
+            <option value="Long black"></option>
+            <option value="Cappuccino"></option>
+            <option value="Chai latte"></option>
+          </datalist>
+          <button class="primary" type="submit">Create order</button>
+          <p class="error" role="alert" id="form-error" hidden></p>
+        </form>
+      </section>
+      <section class="board" aria-labelledby="board-title">
+        <div class="board-heading">
+          <h2 id="board-title">Order board</h2>
+          <span id="order-count"></span>
+        </div>
+        <p class="error" role="alert" id="board-error" hidden></p>
+        <p class="empty" id="empty">Loading orders…</p>
+        <div id="orders"></div>
+      </section>
+    </div>
+    <template id="order-template">
+      <article class="panel ticket">
+        <div class="ticket-main">
+          <div>
+            <p class="order-number"></p>
+            <h3 class="drink"></h3>
+            <p class="customer"></p>
+          </div>
+          <span class="status-chip"></span>
+        </div>
+        <div class="ticket-actions">
+          <a class="tracking" target="_blank" rel="noopener">Open customer view <span aria-hidden="true">↗</span></a>
+          <button type="button" class="primary advance"></button>
+        </div>
+      </article>
+    </template>
+  </main>
+</body>
+</html>
