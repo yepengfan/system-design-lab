@@ -1,6 +1,6 @@
 # SSE interaction sequences
 
-The participants use the names in the [C4 container view](container.md). The stream and its wakeup signal both run inside the Pickup application. The Technical inspector is part of the Customer tracking page and records browser observations from the native EventSource callbacks.
+The participants use the names in the [C4 container view](container.md). The stream and its wakeup signal both run inside the Pickup application. The Inspector is part of the Customer tracking page and records browser observations from the native EventSource callbacks.
 
 ## Stream establishment
 
@@ -87,7 +87,7 @@ sequenceDiagram
 
 The staff page sends `POST /api/orders/{order_id}/advance` with the card's version. The app wakes handlers after the commit. The staff response and the browser's receipt of the event have no guaranteed order. Each handler captures the wakeup signal before reading history and moves its server-side cursor after writing a row. A later read can include a change that committed while the preceding event was being sent. If there is no new event, the stream sends an idle comment after about ten seconds. The inspector logs status callbacks and connection changes. The [wire check](../../../experiments/sse-reconnect.md#try-it-in-the-browser) shows heartbeat comments.
 
-In [Pickup notifications](../../../features/pickup.feature), the customer for order 101 sees Ready within five seconds of the staff action, while order 102 stays Preparing throughout the window. The two-order exercise in [Start the Lab](../../../README.md#start-the-lab) lets learners compare the status and inspector logs on both pages. The [lifecycle probe](../tests/lifecycle.py) independently checks the stale-version 409. That staff error produces no customer event.
+In [Pickup notifications](../../../features/pickup.feature), the customer for order 101 sees Ready within five seconds of the staff action, while order 102 stays Preparing throughout the window. The two-order exercise in [Start the Lab](../../../README.md#start-the-lab) lets learners compare the status and inspector logs on both pages. The [lifecycle probe](../../../acceptance/lifecycle.py) independently checks the stale-version 409. That staff error produces no customer event.
 
 ## Interruption and resume
 

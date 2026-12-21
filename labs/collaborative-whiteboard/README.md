@@ -12,7 +12,7 @@ From the repository root, with Docker and Docker Compose available:
 ./lab start websocket
 ```
 
-Open the URL it prints, normally [http://127.0.0.1:8766/](http://127.0.0.1:8766/). If port 8766 is busy, `./lab` picks a free port and says so.
+The whiteboard opens in your browser, normally at [http://127.0.0.1:8766/](http://127.0.0.1:8766/). If port 8766 is busy, `./lab` picks a free port and says so.
 
 ## Acceptance steps
 
@@ -34,7 +34,7 @@ The newest Inspector entry is at the top. Expand a row to view its full operatio
 | `./lab resume websocket` | Continue with the same data and print the URL. |
 | `./lab stop websocket` | Remove the containers, network, and saved room data. |
 
-Resume keeps the previous port when it is free. If it prints a different URL, open tabs cannot follow it. Open the new URL, paste the old invite link, and join the room again.
+Resume keeps the previous port when it is free. If the port changes, open tabs cannot follow it. In the new page that opens, paste the old invite link and join the room again.
 
 ## Learning path
 
