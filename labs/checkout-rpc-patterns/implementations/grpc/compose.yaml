@@ -1,0 +1,53 @@
+services:
+  checkout:
+    image: ${CHECKOUT_IMAGE:-checkout-patterns-app:local}
+    build:
+      context: ../..
+      dockerfile: implementations/grpc/Dockerfile
+      target: app
+    init: true
+    command: [python, -m, src.server]
+    networks: [native]
+    healthcheck:
+      test: [CMD, python, -c, "import socket; socket.create_connection(('127.0.0.1', 50051), 1).close()"]
+      interval: 1s
+      timeout: 2s
+      retries: 25
+  gateway:
+    pull_policy: never
+    image: ${CHECKOUT_IMAGE:-checkout-patterns-app:local}
+    depends_on:
+      checkout:
+        condition: service_healthy
+    environment:
+      GRPC_TARGET: checkout:50051
+      TRACE_DB: /data/trace.sqlite
+    ports:
+      - "127.0.0.1:${LAB_PORT:-8767}:8080"
+    networks: [browser, native]
+    volumes: [trace:/data]
+    healthcheck:
+      test: [CMD, python, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=1)"]
+      interval: 1s
+      timeout: 2s
+      retries: 25
+  verify:
+    image: ${CHECKOUT_VERIFY_IMAGE:-checkout-patterns-verify:local}
+    profiles: [verify]
+    build:
+      context: ../..
+      dockerfile: implementations/grpc/Dockerfile
+      target: verify
+    networks: [browser, native]
+    environment:
+      GRPC_TARGET: checkout:50051
+      BASE_URL: http://gateway:8080
+      REPORTS: /reports
+    volumes:
+      - ${CHECKOUT_REPORTS:-./.reports}:/reports
+networks:
+  browser:
+  native:
+    internal: true
+volumes:
+  trace:

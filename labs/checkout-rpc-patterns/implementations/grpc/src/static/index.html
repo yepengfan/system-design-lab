@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f3ec">
+  <title>Express Lane | gRPC Checkout Lab</title>
+  <link rel="stylesheet" href="/assets/style.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="brand"><span class="brand-icon" aria-hidden="true"></span> Express Lane</div>
+    <div class="bridge" id="bridge" role="status">Connecting browser bridge</div>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <div>
+        <p class="kicker">SYSTEM DESIGN LAB / gRPC</p>
+        <h1 id="title">Self-checkout</h1>
+        <p class="question">Which RPC pattern fits each checkout interaction?</p>
+      </div>
+      <div class="topology" aria-label="Connection topology">
+        <div><span>Browser <b>→</b> Gateway</span><small>WebSocket command bridge</small></div>
+        <div><span>Gateway <b>⇄</b> Checkout service</span><small>Native gRPC over HTTP/2</small></div>
+      </div>
+    </section>
+    <div class="workbench">
+      <section class="panel checkout" aria-labelledby="checkout-heading">
+        <div class="section-head">
+          <h2 id="checkout-heading">Checkout console</h2>
+        </div>
+        <fieldset id="modes">
+          <legend>Choose an interaction</legend>
+          <label><input type="radio" name="mode" value="GetProduct" checked><span>Product lookup<small>Unary</small></span></label>
+          <label><input type="radio" name="mode" value="GetDeliveryQuotes"><span>Delivery quotes<small>Server streaming</small></span></label>
+          <label><input type="radio" name="mode" value="CalculateBasket"><span>Basket calculator<small>Client streaming</small></span></label>
+          <label><input type="radio" name="mode" value="LiveCheckout"><span>Live cart<small>Bidirectional streaming</small></span></label>
+        </fieldset>
+        <div class="operation">
+          <div>
+            <h3 id="operation-name">Look up a product</h3>
+            <p id="instructions">Send a barcode and receive one product or an error.</p>
+          </div>
+          <div class="products" id="products" aria-label="Example products"></div>
+          <div class="form-row">
+            <label id="barcode-field">Barcode<input id="barcode" inputmode="numeric" maxlength="32" value="1001"></label>
+            <label>Deadline<select id="deadline"><option value="60">60 seconds</option><option value="5">5 seconds</option><option value="1">1 second</option></select></label>
+          </div>
+          <div class="actions">
+            <button type="button" class="primary" id="start" disabled>Look up product</button>
+            <button type="button" id="scan" hidden>Send scan</button>
+            <button type="button" id="remove" hidden>Send removal</button>
+            <button type="button" id="finish" hidden>Finish sending</button>
+            <button type="button" id="cancel" disabled>Cancel call</button>
+          </div>
+          <div id="result" class="result" aria-live="polite">Choose an interaction to begin.</div>
+          <div id="error" role="alert" hidden></div>
+        </div>
+      </section>
+      <section class="panel inspector" aria-labelledby="inspector-heading">
+        <div class="section-head">
+          <div><p class="kicker">GATEWAY OBSERVATIONS</p><h2 id="inspector-heading">Inspector</h2></div>
+          <button type="button" id="reset" disabled>Reset trace</button>
+        </div>
+        <div class="trace-status">
+          <div><span>Call status</span><strong id="status">Idle</strong></div>
+          <div><span>First response</span><strong id="first">N/A</strong></div>
+          <div><span>Final status time</span><strong id="elapsed">N/A</strong></div>
+        </div>
+        <p class="trace-note">Times start when the gateway accepts the call command. Select a row for details.</p>
+        <div id="trace" class="trace" aria-label="Call timeline" tabindex="0">
+          <p class="empty">Start a checkout interaction to see its events here.</p>
+        </div>
+        <div id="detail" class="detail">
+          <h3>Event details</h3>
+          <p class="empty">Protobuf messages show decoded fields and serialized payload bytes.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer>Express Lane <span>·</span> Checkout RPC patterns</footer>
+</body>
+</html>
