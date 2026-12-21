@@ -219,9 +219,9 @@ Start with Docker Compose. Run the application, its dependencies, and the accept
 
 | Operation | Command | Expected result |
 | --- | --- | --- |
-| Start | `./lab start <name>` | Build and start the implementation and all its dependencies, wait until its URL answers from the host, and print the URL. If it is already running, print the URL. |
+| Start | `./lab start <name>` | Build and start the implementation and all its dependencies, wait until its URL answers from the host, and print the URL. If it is already running, print the URL. In a local terminal, also open the URL in the default browser. |
 | Start side by side | `./lab start <other name>` | Give each implementation its own Compose project (`lab-<name>`), host port, networks, and volumes. If the default port is busy, use a free one and say so. A busy port set with `LAB_PORT` is an error. Leave running environments intact. |
-| Pause and resume | `./lab pause <name>`<br/>`./lab resume <name>` | Stop services while preserving experiment state so work can continue after restart. Store business progress that must survive process restarts in storage dedicated to the experiment. Clients reconnect according to their protocol. Resume keeps the previous port when it is free. |
+| Pause and resume | `./lab pause <name>`<br/>`./lab resume <name>` | Stop services while preserving experiment state so work can continue after restart. Store business progress that must survive process restarts in storage dedicated to the experiment. Clients reconnect according to their protocol. Resume keeps the previous port when it is free, and opens the browser only when the port changed. |
 | Stop | `./lab stop <name>` | Remove the selected environment's containers, networks, and experiment volumes in one operation. Repeating stop is safe. Keep existing reports and other running environments. |
 | Verify | `./lab verify <name>` | Create a separate clean environment, run the acceptance tests and mechanism assertions, and export the results. Clean up the resources for that run whether it passes or fails. |
 

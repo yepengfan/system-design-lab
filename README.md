@@ -11,14 +11,14 @@ With Docker and Docker Compose available, use `./lab` for every Lab.
 
 ```sh
 ./lab                 # list the Labs and the URL of any that is running
-./lab start sse       # build, start and print the URL
+./lab start sse       # build, start and open the page
 ./lab pause sse       # stop and keep the data
 ./lab resume sse      # continue with the same data
 ./lab stop sse        # remove the containers, networks and data
 ./lab verify sse      # run the automated checks in a separate environment
 ```
 
-Replace `sse` with another name from the list. Labs can run side by side. If a Lab's default port is busy, `./lab` picks a free one and says so. Set `LAB_PORT` to choose the port yourself. If your default Docker context is inactive, select a running one with `DOCKER_CONTEXT`.
+When you run `./lab start` in a local terminal, it prints the Lab's URL and opens it in your default browser. Replace `sse` with another name from the list. Labs can run side by side. If a Lab's default port is busy, `./lab` picks a free one and says so. Set `LAB_PORT` to choose the port yourself. If your default Docker context is inactive, select a running one with `DOCKER_CONTEXT`.
 
 ## Patterns
 

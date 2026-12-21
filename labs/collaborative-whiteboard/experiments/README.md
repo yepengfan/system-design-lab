@@ -6,7 +6,7 @@ Run all commands from the repository root. Run the experiments with the same Lab
 
 **Prediction.** Movement appears in Bob's room before Alice drops the note. Multiple pointer frames can deliver one visual drag, but only a successful commit advances the revision.
 
-1. Run `./lab start websocket`, open the URL it prints, and join one room as Alice and Bob in separate tabs. Open a third tab from the root URL and create a different room as Charlie. Keep all three tabs visible if possible.
+1. Run `./lab start websocket`. In the page that opens, join one room as Alice and Bob in separate tabs. Open a third tab from the root URL and create a different room as Charlie. Keep all three tabs visible if possible.
 2. Add one note in Alice's room. In Alice and Bob, keep **Show sampled cursors** off and select **Clear** in the Inspector. Record the starting revision. Have Alice drag the note in a slow loop for two seconds and hold it. Check that Bob sees the colored cursor and a dashed preview while his revision stays at its starting value. Charlie's board and inspector should remain unchanged.
 3. Release the handle. Record the first preview, commit, board update, and acknowledgement times, and the operation ID from the expanded rows. Verify the matching ID and a one-revision advance. Repeat with the same tabs and path, with **Show sampled cursors** enabled, to see what the activity feed filters.
 4. Run `./lab verify websocket` to capture raw browser frame timelines. Compare the number of drag frames to the single move commit and use the timestamp differences as coarse local observations. The built-in Inspector samples previews once per drag and, when enabled, cursor frames at most once per second per direction and participant.

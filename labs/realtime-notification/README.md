@@ -13,7 +13,7 @@ Run these commands from the repository root with Docker and Docker Compose. Star
 | Server Push over SSE | `./lab start sse` | [http://127.0.0.1:8080/](http://127.0.0.1:8080/) |
 | Polling every two seconds | `./lab start polling` | [http://127.0.0.1:8090/](http://127.0.0.1:8090/) |
 
-Each command prints the URL to open. If the default port is busy, `./lab` picks a free port and says so. To choose the port yourself, set `LAB_PORT`, for example `LAB_PORT=8095 ./lab start polling`.
+Each command opens the staff counter in your browser and prints its URL. If the default port is busy, `./lab` picks a free port and says so. To choose the port yourself, set `LAB_PORT`, for example `LAB_PORT=8095 ./lab start polling`.
 
 ## Check one implementation
 
@@ -53,7 +53,7 @@ Both meet the five-second requirement. Polling costs steady requests and some de
 | Command | Result |
 | --- | --- |
 | `./lab pause polling` | Stop the app and keep the orders. An open page keeps its last status and shows **Poll failed, retrying**. |
-| `./lab resume polling` | Continue with the same orders and print the URL. Open pages recover on their own if the port is unchanged. |
+| `./lab resume polling` | Continue with the same orders and print the URL. Open pages recover on their own. If the port changed, they cannot, so the new URL opens. |
 | `./lab stop polling` | Remove the containers, network and database volume. |
 
 Use `sse` in place of `polling` for the other implementation. An open SSE page shows **Reconnecting** while paused. To clean up after the comparison, stop both.

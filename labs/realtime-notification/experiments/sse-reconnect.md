@@ -4,7 +4,7 @@
 
 ## Try it in the browser
 
-1. Run `./lab start sse` from the repository root, open the URL it prints, make a fresh order, and open its customer link. Expand **Inspector**. Wait for **Live updates** and event **#1 · status**. Expand **Payload** to see the JSON for `Received`.
+1. Run `./lab start sse` from the repository root. In the staff counter that opens, make a fresh order and open its customer link. Expand **Inspector**. Wait for **Live updates** and event **#1 · status**. Expand **Payload** to see the JSON for `Received`.
 2. In Chromium, open DevTools on the customer tab only. In **Network**, change throttling to **Offline**. Keep the staff tab online and leave the customer page open. Wait for **Reconnecting** in the inspector. Check that #1 is still the newest event. If the browser leaves the established request open, use the automated TCP experiment below to force the interruption.
 3. In the staff tab, select **Start preparing**, then **Mark ready** on that order. The customer page still shows **Received**. Restore **No throttling** on the customer tab.
 4. Watch **Live updates** return and expand event #2 and #3. Their payloads should be `Preparing` and `Ready`, in that order. Browser receive timestamps may be nearly identical because the server replays both immediately. In the reconnect request's headers, look for `Last-Event-ID: 1`.
@@ -27,7 +27,7 @@ Run `./lab verify sse` from the repository root. The [SSE scenario](../implement
 
 ## Idle connection cost
 
-Start with no saved orders and keep browser tabs closed during this run. The first command deletes existing SSE Lab data. The probe opens 0, 8, then 32 streams on a single order without advancing it. It samples server process RSS and counts HTTP body bytes through the first ten-second heartbeat, omitting headers, HTTP chunk framing and TCP overhead. Each populated sample uses one request per subscriber.
+Start with no saved orders and close the staff counter that `./lab start` opens before running the probe. The first command deletes existing SSE Lab data. The probe opens 0, 8, then 32 streams on a single order without advancing it. It samples server process RSS and counts HTTP body bytes through the first ten-second heartbeat, omitting headers, HTTP chunk framing and TCP overhead. Each populated sample uses one request per subscriber.
 
 ```sh
 ./lab stop sse

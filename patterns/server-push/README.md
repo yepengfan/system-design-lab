@@ -38,7 +38,7 @@ Verify the [Pattern Contract](contract.feature) with the [SSE coffee shop Lab](.
 ./lab start sse
 ```
 
-Open the URL it prints and create two orders. Each card's **Open customer view** link opens a separate `/orders/<id>` page on the same port. To capture the full request history, open the browser's **Network** panel for each customer tab and reload it once before changing any orders.
+The staff counter opens in your browser. Create two orders there. Each card's **Open customer view** link opens a separate `/orders/<id>` page on the same port. To capture the full request history, open the browser's **Network** panel for each customer tab and reload it once before changing any orders.
 
 | Step | Expected observation |
 | --- | --- |
