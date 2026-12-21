@@ -4,8 +4,8 @@
 
 ## Try it in the browser
 
-1. Start the [Lab](../README.md), make a fresh order, and open its customer link. Expand **Technical inspector**. Wait for **Live updates** and event **#1 · status**. Expand **Payload** to see the JSON for `Received`.
-2. In Chromium, open DevTools on the customer tab only. In **Network**, change throttling to **Offline**. Keep the staff tab online and leave the customer page open. Wait for **Reconnecting** in the inspector. Check that the event list still ends at #1. If the browser leaves the established request open, use the automated TCP experiment below to force the interruption.
+1. Start the [Lab](../README.md), make a fresh order, and open its customer link. Expand **Inspector**. Wait for **Live updates** and event **#1 · status**. Expand **Payload** to see the JSON for `Received`.
+2. In Chromium, open DevTools on the customer tab only. In **Network**, change throttling to **Offline**. Keep the staff tab online and leave the customer page open. Wait for **Reconnecting** in the inspector. Check that #1 is still the newest event. If the browser leaves the established request open, use the automated TCP experiment below to force the interruption.
 3. In the staff tab, select **Start preparing**, then **Mark ready** on that order. The customer page still shows **Received**. Restore **No throttling** on the customer tab.
 4. Watch **Live updates** return and expand event #2 and #3. Their payloads should be `Preparing` and `Ready`, in that order. Browser receive timestamps may be nearly identical because the server replays both immediately. In the reconnect request's headers, look for `Last-Event-ID: 1`.
 5. Close the customer tab and run the Lab's teardown command when finished.
@@ -45,4 +45,4 @@ One local ARM64 Docker run on a four-CPU, 5 GiB Colima VM used Python 3.13 and a
 
 Each stream used 62 body bytes for the retry hint and first event, and 13 bytes for the heartbeat. RSS showed no measurable change in this short sample. The persistent sockets still grew from 8 to 32. As a calculation, polling every five seconds over the same ten-second idle interval would make two additional requests per subscriber after the initial fetch and use fewer long-lived connections.
 
-SSE fits one-way updates with a short delivery window and a manageable number of open pages. More simultaneous tabs, buffering intermediaries or high reconnect rates would warrant a larger load test. Measure latency distributions, file descriptor use, process memory and reconnect bursts before sizing a production deployment. A relaxed freshness target and tolerance for skipping intermediate states would make polling worth measuring with the same workload.
+SSE fits one-way updates with a short delivery window and a manageable number of open pages. More simultaneous tabs, buffering intermediaries or high reconnect rates would warrant a larger load test. Measure latency distributions, file descriptor use, process memory and reconnect bursts before sizing a production deployment. A relaxed freshness target and tolerance for skipping intermediate states would make polling a better fit. [Compare polling with Server Push](../README.md#compare-polling-with-server-push) measures both.

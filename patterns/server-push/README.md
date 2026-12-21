@@ -28,7 +28,7 @@ sequenceDiagram
 
 Push delivers prompt updates without repeated requests, but each open channel uses resources and clients must reconnect after interruptions. A disconnect can lose updates. Replaying them requires the server to retain updates and use a cursor to resume from the client's last received update.
 
-Use periodic polling when the polling interval meets the freshness requirement. Long polling fits when updates are sparse and the client can keep a request pending until a change or timeout, then issue another.
+Use [Polling](../polling/README.md) when the polling interval meets the freshness requirement. Long polling fits when updates are sparse and the client can keep a request pending until a change or timeout, then issue another.
 
 ## Examples
 
@@ -49,7 +49,7 @@ Open the [staff counter](http://127.0.0.1:8080/) and create two orders. Each car
 | Inspect the first customer's EventStream. | The **Preparing** and **Ready** events arrive on the same open request. |
 | Keep the customer tabs open for ten seconds and inspect the request lists. | No new order-status requests appear during the updates or the idle period. |
 
-Measure notification latency from the successful staff action to the visible status change. [Coffee shop pickup scenario](../../labs/realtime-notification/features/pickup.feature#L2-L7)
+The Lab's [polling version](../../labs/realtime-notification/README.md#compare-polling-with-server-push) meets the same requirement without satisfying this contract. Measure notification latency from the successful staff action to the visible status change. [Coffee shop pickup scenario](../../labs/realtime-notification/features/pickup.feature#L2-L7)
 
 Stop the Lab and remove its test data.
 

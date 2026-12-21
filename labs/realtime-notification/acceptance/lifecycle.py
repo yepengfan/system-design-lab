@@ -30,10 +30,11 @@ if sys.argv[1] == "create":
         raise AssertionError("A stale staff operation advanced the order")
     print(order["id"])
 elif sys.argv[1] == "present":
-    path = f"/api/orders/{sys.argv[2]}"
-    order = open_request(path)
+    order = open_request(f"/api/orders/{sys.argv[2]}")
     assert isinstance(order, dict) and order["status"] == "Preparing", order
-    request = Request(BASE_URL + path + "/events", headers={"Last-Event-ID": "1"})
+elif sys.argv[1] == "replay":
+    path = f"/api/orders/{sys.argv[2]}/events"
+    request = Request(BASE_URL + path, headers={"Last-Event-ID": "1"})
     with urlopen(request, timeout=4) as stream:
         lines = [stream.readline() for _ in range(6)]
         assert lines == [
