@@ -6,6 +6,7 @@ The participants match the [container view](container.md). Browser messages on t
 
 ```mermaid
 sequenceDiagram
+    accTitle: Product lookup
     actor S as Shopper
     participant B as Checkout console<br/>and inspector
     participant G as Gateway
@@ -28,6 +29,7 @@ Run **A shopper looks up a known and an unknown barcode** and the **Unary lookup
 
 ```mermaid
 sequenceDiagram
+    accTitle: Delivery quotes
     actor S as Shopper
     participant B as Checkout console<br/>and inspector
     participant G as Gateway
@@ -60,6 +62,7 @@ Run the three **delivery quote** Gherkin scenarios and the **Staggered quotes** 
 
 ```mermaid
 sequenceDiagram
+    accTitle: Basket calculator
     actor S as Shopper
     participant B as Checkout console<br/>and inspector
     participant G as Gateway
@@ -93,6 +96,7 @@ Run **The basket calculator waits until the shopper has finished scanning** and 
 
 ```mermaid
 sequenceDiagram
+    accTitle: Live cart
     actor S as Shopper
     participant B as Checkout console<br/>and inspector
     participant G as Gateway
@@ -137,6 +141,7 @@ Run **A live cart responds while the shopper keeps sending actions** and **Indep
 
 ```mermaid
 sequenceDiagram
+    accTitle: Bridge recovery and trace isolation
     participant B as Checkout console<br/>and inspector
     participant G as Gateway
     participant C as Checkout service

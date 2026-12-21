@@ -4,6 +4,7 @@ A shopper at a self-checkout scans product barcodes, requests delivery quotes, f
 
 ```mermaid
 flowchart LR
+    accTitle: System context
     shopper["Shopper<br/>[Person]"]
     lab["Express Lane checkout lab<br/>[Software System]<br/>Product lookup, delivery quotes,<br/>basket totals and live cart"]
     shopper -->|"Scans, edits and inspects results"| lab

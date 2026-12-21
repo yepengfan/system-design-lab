@@ -4,6 +4,7 @@ Hands-on experiments for learning system design.
 
 - [Coffee shop pickup notifications](labs/realtime-notification/README.md) uses server-sent events to stream order updates and replay missed events in a local Docker Compose lab.
 - [Collaborative whiteboard](labs/collaborative-whiteboard/README.md) uses one WebSocket per participant for live drag previews and confirmed edits that survive a disconnect.
+- [Self-checkout](labs/checkout-rpc-patterns/README.md) uses the four gRPC call types for product lookup, delivery quotes, basket totals and a live cart.
 
 ## Run a Lab
 

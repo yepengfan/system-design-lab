@@ -2,7 +2,7 @@
 set -eu
 
 if [ "$#" -ne 1 ] || [ "$1" != grpc ]; then
-    echo "Usage: ./verify grpc" >&2
+    echo "Usage: ./lab verify grpc" >&2
     exit 2
 fi
 cd "$(dirname "$0")"
@@ -11,10 +11,10 @@ CHECKOUT_REPORTS=$(mktemp -d "$PWD/.reports/grpc-XXXXXXXX")
 suffix=$(basename "$CHECKOUT_REPORTS" | tr '[:upper:]' '[:lower:]')
 project="checkout-$suffix"
 peer="$project-peer"
-CHECKOUT_PORT=0
+LAB_PORT=0
 CHECKOUT_IMAGE="$project-app:local"
 CHECKOUT_VERIFY_IMAGE="$project-verify:local"
-export CHECKOUT_REPORTS CHECKOUT_PORT CHECKOUT_IMAGE CHECKOUT_VERIFY_IMAGE
+export CHECKOUT_REPORTS LAB_PORT CHECKOUT_IMAGE CHECKOUT_VERIFY_IMAGE
 
 compose() {
     if command -v docker-compose >/dev/null 2>&1; then

@@ -1,49 +1,48 @@
 # Which RPC pattern fits each checkout interaction?
 
-A self-checkout needs one product per barcode, delivery options as each carrier responds, one basket total after scanning, and live cart totals even while the shopper keeps scanning. This Lab asks where each of the four gRPC call shapes fits. The deciding constraint is when each side has enough information to send a useful message. Run each interaction and use the inspector to see when that happens.
+A self-checkout needs one product per barcode, delivery options as each carrier responds, one basket total after scanning, and live cart totals even while the shopper keeps scanning. This Lab asks where each of the four gRPC call shapes fits. The deciding constraint is when each side has enough information to send a useful message.
+
+## Start
+
+From the repository root, with Docker and Docker Compose available:
+
+```sh
+./lab start grpc
+```
+
+Open the URL it prints, normally [http://127.0.0.1:8767/](http://127.0.0.1:8767/). If port 8767 is busy, `./lab` picks a free port and says so.
+
+## Acceptance steps
+
+Keep the 60-second deadline. Each row in the **Inspector** shows its time since the call started, its direction, and its message type. Select a row to see its payload and wall-clock time.
+
+| RPC type | Action | Expected observation |
+| --- | --- | --- |
+| Unary | Under **Product lookup**, look up barcode `1001`. | One **Send** ProductRequest gets one **Receive** Product, then `OK`. |
+| Server Streaming | Under **Delivery quotes**, select **Request quotes**. | One **Send** Cart gets three **Receive** DeliveryQuote rows, about one second apart. |
+| Client Streaming | Under **Basket calculator**, select **Start basket**. Send scans for `1001` and `1002`, wait, then select **Finish sending**. | Two **Send** BasketItem rows get no reply while you wait. One **Receive** BasketSummary, with a total of 1130 cents, arrives only after **Finish sending**. |
+| Bidirectional Streaming | Under **Live cart**, select **Start live cart**. Send one scan for `1001` and wait a second. Then select **Finish sending**. | Before you finish, one **Send** CartAction gets two **Receive** CartUpdate rows. Both have `action_id` 1. The server sent the second one, a promotion, without another request. |
+
+Then leave the tab open and run `./lab pause grpc` and `./lab resume grpc`. The page shows **Browser bridge reconnecting**, then **Browser bridge connected**, with the same rows in the Inspector.
+
+## Pause, resume, and stop
+
+| Command | Result |
+| --- | --- |
+| `./lab pause grpc` | Stop the Lab and keep the recorded calls. A call that is still open ends, and its basket is lost. |
+| `./lab resume grpc` | Continue with the same recorded calls and print the URL. |
+| `./lab stop grpc` | Remove the containers, networks, and recorded calls. |
+
+Resume keeps the previous port when it is free. If it prints a different URL, the open tab cannot follow it, and the new URL starts with an empty Inspector because each tab's calls belong to the address it was opened on. Resume on the previous port to see them again.
 
 ## Learning path
 
 1. [Business scope and actors](architecture/context.md)
 2. [Interaction patterns and trade-offs](architecture/patterns.md)
 3. [Native gRPC implementation](implementations/grpc/README.md), [container and deployment views](implementations/grpc/architecture/container.md), and [message sequences](implementations/grpc/architecture/sequences.md)
-4. [Experiments and inspector evidence](experiments/rpc-timing.md) and [runnable shopper scenarios](features/checkout.feature)
+4. [Experiments and Inspector evidence](experiments/rpc-timing.md), including errors, cancellation, and deadlines, and [runnable shopper scenarios](features/checkout.feature)
 
-[Start the checkout](#run-the-checkout) to try a path as you read.
-
-## Run the checkout
-
-From this Lab folder, run `docker compose -f implementations/grpc/compose.yaml up --build -d --wait` and open [Express Lane](http://127.0.0.1:8767). Look up barcode `1001`, then select **Product** in the **gRPC inspector** to see the decoded response and its payload size. Next try **Live cart**, scan oat milk, and leave the request stream open until the discount appears.
-
-The browser loads the page and catalog over HTTP. Its WebSocket sends control commands and receives inspector observations. A Python `grpc.aio` client in the gateway makes native gRPC calls over HTTP/2 to a Python `grpc.aio` server in another container. Only the gateway has a host port. If your Docker installation uses the standalone `docker-compose` binary, substitute that for `docker compose`. Select a nondefault Docker context per command or with `DOCKER_CONTEXT`.
-
-| Operation | Command from the Lab folder |
-| --- | --- |
-| Pause | `docker compose -f implementations/grpc/compose.yaml stop` |
-| Resume | `docker compose -f implementations/grpc/compose.yaml start --wait` |
-| Remove resources and experiment data | `docker compose -f implementations/grpc/compose.yaml down --volumes --remove-orphans` |
-| Run a second copy on [port 8768](http://127.0.0.1:8768) | `CHECKOUT_PORT=8768 docker compose -f implementations/grpc/compose.yaml -p checkout-grpc-peer up --build -d --wait` |
-| Remove the second copy | `docker compose -f implementations/grpc/compose.yaml -p checkout-grpc-peer down --volumes --remove-orphans` |
-| Verify in isolated projects | `./verify grpc` |
-
-Keep the same browser tab when pausing and resuming. The gateway stores the trace and completed results in a project-specific SQLite volume keyed by a tab session ID. The tab reconnects automatically and restores recorded events. A running call and its in-memory basket end when the connection is lost. Start a fresh call to continue checkout. If the gateway restarted before observing a final gRPC status, the trace says so. **Reset trace** ends any open call and deletes the current tab's experiment history. Clean shutdown removes the project's data volume and preserves local verification reports.
-
-## What to try
-
-The deterministic catalog uses Australian dollars. The protobuf messages represent money in integer cents.
-
-| Barcode | Product | Price |
-| --- | --- | --- |
-| `1001` | Oat milk | $4.80 |
-| `1002` | Sourdough | $6.50 |
-| `1003` | Apples | $3.20 |
-
-1. **Product lookup.** Run `1001`, then `9999`. Expect one Product with `OK` for the first call and `NOT_FOUND` with a status detail for the second. Each lookup is independent.
-2. **Delivery quotes.** Use the default deadline and request quotes for the prefilled cart of two oat milks. Swift should arrive first, followed by Parcel Post and Green Route. Compare **First response** to **Final status time**. Repeat and click **Cancel call** as soon as Swift appears. Try again with a **1 second** deadline. Inspect the two distinct terminal statuses and the quotes received before termination.
-3. **Basket calculator.** Start the basket, send one oat milk and one sourdough scan, and wait a few seconds. The inspector shows two outgoing BasketItem messages. Click **Finish sending** to half-close the request stream. Expect one BasketSummary for $11.30, followed by `OK`.
-4. **Live cart.** Start a live cart and scan oat milk. While the stream stays open, the first update shows $4.80 and the delayed promotion lowers it to $3.80. Scan and remove sourdough to see the running totals change. Click both CartUpdate rows generated by the first scan and compare `action_id` and `revision`. Finish sending and inspect the final status. Send **Finish sending** immediately after an oat milk scan in a fresh run to see the server finish delivering the scheduled update before closing its side.
-
-[Experiment procedure and expected observations](experiments/rpc-timing.md)
+The browser loads the page and catalog over HTTP. Its WebSocket sends control commands and receives Inspector observations. A Python `grpc.aio` client in the gateway makes native gRPC calls over HTTP/2 to a Python `grpc.aio` server in another container. Only the gateway has a host port.
 
 ## Experiment limits
 
@@ -51,6 +50,4 @@ Quotes use deterministic local delays so the experiment can establish message or
 
 ## Verification
 
-`./verify grpc` builds isolated app and browser-test containers, runs Ruff and mypy, exercises native RPCs directly, runs all Gherkin scenarios through Chromium, captures both viewport sizes, and checks lifecycle isolation with a second instance. Each run exports a new folder under `.reports/` and removes its own containers, networks, and volumes. Reports include JUnit XML, screenshots, lifecycle output and service logs. The Validate workflow runs the same command in the Lab matrix and publishes the reports as an artifact.
-
-[Implementation entry points](implementations/grpc/README.md)
+From the repository root, `./lab verify grpc` builds isolated app and browser-test containers, runs Ruff and mypy, exercises native RPCs directly, runs all Gherkin scenarios through Chromium, captures both viewport sizes, and checks lifecycle isolation with a second instance. Each run exports a new folder under `.reports/` in this Lab and removes its own containers, networks, and volumes. Reports include JUnit XML, screenshots, lifecycle output and service logs. The Validate workflow runs the same command in the Lab matrix and publishes the reports as an artifact.

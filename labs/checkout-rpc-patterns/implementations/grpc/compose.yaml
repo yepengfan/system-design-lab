@@ -1,4 +1,3 @@
-name: checkout-grpc
 services:
   checkout:
     image: ${CHECKOUT_IMAGE:-checkout-patterns-app:local}
@@ -6,6 +5,7 @@ services:
       context: ../..
       dockerfile: implementations/grpc/Dockerfile
       target: app
+    init: true
     command: [python, -m, src.server]
     networks: [native]
     healthcheck:
@@ -23,7 +23,7 @@ services:
       GRPC_TARGET: checkout:50051
       TRACE_DB: /data/trace.sqlite
     ports:
-      - "127.0.0.1:${CHECKOUT_PORT:-8767}:8080"
+      - "127.0.0.1:${LAB_PORT:-8767}:8080"
     networks: [browser, native]
     volumes: [trace:/data]
     healthcheck:

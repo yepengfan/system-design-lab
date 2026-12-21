@@ -2,6 +2,7 @@
 
 ```mermaid
 flowchart LR
+    accTitle: Native gRPC container view
     shopper["Shopper<br/>[Person]"]
     subgraph lab["Express Lane checkout lab [Software System]"]
         web["Checkout console and inspector<br/>[Container: browser JavaScript]<br/>Renders results and traces"]
@@ -24,27 +25,20 @@ flowchart LR
 
 ```mermaid
 flowchart LR
+    accTitle: Local deployment
     browser["Local browser<br/>[Client device]"]
     subgraph docker["Local Docker host [Deployment node]"]
-        subgraph a["checkout-grpc [Compose project]"]
-            ga["Gateway"]
-            ca["Checkout service"]
-            va[("Trace volume")]
-            ga -->|"Private network: port 50051"| ca
-            ga -->|"Mounted SQLite files"| va
-        end
-        subgraph b["checkout-grpc-peer [Optional Compose project]"]
-            gb["Gateway"]
-            cb["Checkout service"]
-            vb[("Trace volume")]
-            gb -->|"Private network: port 50051"| cb
-            gb -->|"Mounted SQLite files"| vb
+        subgraph lab["lab-grpc [Compose project]"]
+            gateway["Gateway"]
+            checkout["Checkout service"]
+            trace[("Trace volume")]
+            gateway -->|"Private network: port 50051"| checkout
+            gateway -->|"Mounted SQLite files"| trace
         end
     end
-    browser -->|"Loopback HTTP and WebSocket: 8767"| ga
-    browser -->|"Loopback HTTP and WebSocket: 8768"| gb
+    browser -->|"HTTP and WebSocket via 127.0.0.1:8767 by default"| gateway
 ```
 
-The [Compose definition](../compose.yaml) starts one project by default. The optional peer is an independent copy with its own host port, networks and trace volume. The native service has no published port. Verification uses two temporary Compose projects with automatically assigned host ports, checks pause, resume, deletion and isolation, then removes those projects. The peer demonstrates isolation. Both copies run the same implementation.
+`./lab start grpc` creates the `lab-grpc` project from the [Compose definition](../compose.yaml), with its own networks and trace volume. The native service has no published port. Other Labs run beside it in their own projects. The [Lab README](../../../README.md#pause-resume-and-stop) lists the lifecycle commands. `./lab verify grpc` uses two temporary Compose projects with automatically assigned host ports, checks pause, resume, deletion and isolation, then removes those projects.
 
 See the [sequence diagrams](sequences.md) and the [code and protocol entry points](../README.md).
