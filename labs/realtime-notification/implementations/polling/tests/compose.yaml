@@ -1,0 +1,15 @@
+services:
+  app:
+    ports: !reset []
+  acceptance:
+    build:
+      context: ../..
+      dockerfile: implementations/polling/Dockerfile
+      target: acceptance
+    init: true
+    shm_size: 256mb
+    environment:
+      APP_URL: http://app:8080
+    volumes:
+      # Run the Pattern Contract itself, so the pattern page and the test cannot drift apart.
+      - ../../../../patterns/polling/contract.feature:/lab/implementations/polling/tests/features/contract.feature:ro

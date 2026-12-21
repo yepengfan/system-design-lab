@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#193d34">
+  <link rel="icon" href="/static/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/site.css">
+  <script type="module" src="/static/customer.js"></script>
+  <title>Order tracking | Good Cup Coffee</title>
+</head>
+<body>
+  <header class="masthead">
+    <div class="frame header-inner">
+      <span class="brand"><img src="/static/mark.svg" alt="" width="36" height="36"> Good Cup Coffee</span>
+      <span class="view-label">Order tracking</span>
+    </div>
+  </header>
+  <main class="frame tracking-page">
+    <p id="load-message" role="status">Loading your order…</p>
+    <article id="pickup-card" class="panel pickup" hidden>
+      <div class="pickup-heading">
+        <p class="order-number" id="order-number"></p>
+        <h1 id="drink"></h1>
+        <p id="customer"></p>
+      </div>
+      <div class="pickup-status" id="pickup-status" aria-live="polite" aria-atomic="true">
+        <p class="status-label">Pickup status</p>
+        <h2 id="status">Waiting for updates</h2>
+        <p id="status-detail">Connecting to the coffee bar.</p>
+      </div>
+      <ol class="progress" aria-label="Order progress">
+        <li>Received</li>
+        <li>Preparing</li>
+        <li>Ready</li>
+      </ol>
+      <div class="connection-bar">
+        <span id="connection" data-state="connecting" role="status">Connecting</span>
+        <details>
+          <summary>Inspector</summary>
+          <div class="inspector">
+            <h3>Messages</h3>
+            <p>Requests sent: <strong id="request-count">0</strong>. Newest first. The number pairs each request with its response.</p>
+            <ol id="message-log" aria-label="Messages"></ol>
+          </div>
+        </details>
+      </div>
+    </article>
+  </main>
+</body>
+</html>

@@ -1,6 +1,6 @@
 # System context
 
-The barista needs to update a pickup order as the drink moves from Received to Preparing to Ready. The customer should see Ready on the open tracking page within five seconds without refreshing. Someone else's pickup order should stay unaffected. If the page briefly loses connectivity, it should be able to catch up on each transition recorded while it was away.
+The barista needs to update a pickup order as the drink moves from Received to Preparing to Ready. The customer should see Ready on the open tracking page within five seconds without refreshing. Someone else's pickup order should stay unaffected. If the page briefly loses connectivity, it should catch up once it is back. The implementations differ in how much they recover: SSE replays each transition recorded while the page was away, and polling shows the latest state.
 
 ## C4 level 1
 

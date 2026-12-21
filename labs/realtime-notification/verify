@@ -2,10 +2,13 @@
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
 
-if [[ "${1:-sse}" != sse || $# -gt 1 ]]; then
-  echo "Usage: $0 [sse]" >&2
-  exit 2
-fi
+implementation=${1:-sse}
+# The lifecycle exercise runs the other implementation side by side.
+case "$implementation" in
+  sse) peer_implementation=polling ;;
+  polling) peer_implementation=sse ;;
+  *) echo "Usage: $0 [sse|polling]" >&2; exit 2 ;;
+esac
 
 if docker compose version >/dev/null 2>&1; then
   compose_command=(docker compose)
@@ -14,13 +17,17 @@ else
 fi
 
 mkdir -p .reports
-reports=$(mktemp -d "$PWD/.reports/sse.XXXXXXXX")
+reports=$(mktemp -d "$PWD/.reports/$implementation.XXXXXXXX")
 suffix=$(basename "$reports" | tr '[:upper:]' '[:lower:]' | cut -d. -f2)
 project="pickup-verify-$suffix"
 peer="$project-peer"
-files=(-f implementations/sse/compose.yaml -f implementations/sse/tests/compose.yaml)
-main() { "${compose_command[@]}" "${files[@]}" -p "$project" "$@"; }
-other() { "${compose_command[@]}" "${files[@]}" -p "$peer" "$@"; }
+compose() {
+  local path=implementations/$1 name=$2
+  shift 2
+  "${compose_command[@]}" -f "$path/compose.yaml" -f "$path/tests/compose.yaml" -p "$name" "$@"
+}
+main() { compose "$implementation" "$project" "$@"; }
+other() { compose "$peer_implementation" "$peer" "$@"; }
 cleanup() {
   local result=$?
   trap - EXIT
@@ -38,22 +45,22 @@ trap 'exit 143' TERM
 
 main build app acceptance 2>&1 | tee "$reports/build.log"
 main up -d --wait app
-main run --rm --no-deps -v "$reports:/reports" acceptance sh -ec '
-  ruff check shared acceptance features implementations/sse
-  mypy --strict shared implementations/sse/src implementations/sse/tests/tcp_gate.py acceptance/browser.py
+main run --rm --no-deps -v "$reports:/reports" -e IMPLEMENTATION="implementations/$implementation" acceptance sh -ec '
+  ruff check shared acceptance features "$IMPLEMENTATION"
+  mypy --strict shared "$IMPLEMENTATION/src" acceptance/browser.py
+  if [ -f "$IMPLEMENTATION/tests/tcp_gate.py" ]; then mypy --strict "$IMPLEMENTATION/tests/tcp_gate.py"; fi
   behave --no-capture --format=pretty --outfile=/reports/business.txt --format=json --outfile=/reports/business.json features
-  behave --no-capture --format=pretty --outfile=/reports/replay.txt --format=json --outfile=/reports/replay.json implementations/sse/tests/features
-  python acceptance/check_results.py /reports/business.json /reports/replay.json
+  behave --no-capture --format=pretty --outfile=/reports/mechanism.txt --format=json --outfile=/reports/mechanism.json "$IMPLEMENTATION/tests/features"
+  python acceptance/check_results.py /reports/business.json /reports/mechanism.json
 ' 2>&1 | tee "$reports/verification.log"
 
 probe() {
   local instance=$1
   shift
-  "$instance" exec -T app python - "$@" < implementations/sse/tests/lifecycle.py
+  "$instance" exec -T app python - "$@" < acceptance/lifecycle.py
 }
 lifecycle() {
   local first second
-  # Reuse the built app layer in a second project with its own network and volume.
   other up -d --wait --build app
   first=$(probe main create Avery)
   second=$(probe other create Jordan)
@@ -62,11 +69,12 @@ lifecycle() {
   main stop app
   main up -d --no-recreate --wait app
   probe main present "$first"
+  if [[ "$implementation" == sse ]]; then probe main replay "$first"; fi
   main logs --no-color > "$reports/before-recreate.log"
   main down --volumes --remove-orphans
   main up -d --wait app
   probe main absent "$first"
   probe other present "$second"
-  echo "Lifecycle passed: isolated data, durable state and replay after restart, fresh data after teardown."
+  echo "Lifecycle passed: $implementation beside $peer_implementation with isolated data, durable state after restart, fresh data after teardown."
 }
 lifecycle 2>&1 | tee "$reports/lifecycle.log"

@@ -113,12 +113,15 @@ def verify_delivery(context: Context) -> None:
         {"id": "2", "type": "status", "data": {"status": "Preparing"}},
         {"id": "3", "type": "status", "data": {"status": "Ready"}},
     ], events
-    context.customer.get_by_text("Technical inspector", exact=True).click()
-    log = context.customer.locator("#event-log > li")
-    expect(log).to_have_count(3)
-    expect(log.nth(1)).to_contain_text("#2 · status")
-    expect(log.nth(2).locator("time")).to_be_visible()
-    log.nth(2).get_by_text("Payload", exact=True).click()
-    expect(log.nth(2).locator("pre")).to_have_text('{"status":"Ready"}')
+    context.customer.get_by_text("Inspector", exact=True).click()
+    log = context.customer.locator("#message-log > li")
+    expect(log).to_contain_text([
+        "IN #3 · status", "IN #2 · status", "IN #1 · status",
+        "OUT GET event stream", "IN Order", "OUT GET order",
+    ])
+    expect(log).to_have_count(6)
+    expect(log.first.locator("time")).to_be_visible()
+    log.first.get_by_text("Payload", exact=True).click()
+    expect(log.first.locator("pre")).to_have_text('{"status":"Ready"}')
     expect(context.customer.locator("#connection-log")).to_contain_text("Reconnecting")
     print(f"Original page received: {events}")

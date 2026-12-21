@@ -1,0 +1,17 @@
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: implementations/polling/Dockerfile
+      target: app
+    ports:
+      - "127.0.0.1:${LAB_PORT:-8090}:8080"
+    volumes:
+      - orders:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/health', timeout=2).close()"]
+      interval: 1s
+      timeout: 3s
+      retries: 15
+volumes:
+  orders:

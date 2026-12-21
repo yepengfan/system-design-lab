@@ -80,6 +80,8 @@ details p, details a { font-size: .88rem; }
 .inspector p { color: var(--muted); margin-top: .2rem; }
 .inspector ol { list-style: none; padding: 0; margin: .5rem 0 1rem; }
 .inspector li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .25rem .5rem; padding: .35rem 0; border-top: 1px solid var(--line); font-size: .83rem; }
+.direction { display: inline-block; min-width: 2.6rem; margin-right: .2rem; border-radius: .3rem; background: #efede3; font-size: .7rem; text-align: center; }
+[data-direction="IN"] .direction { background: #e0eee4; color: #175033; }
 .inspector time { color: var(--muted); font-variant-numeric: tabular-nums; }
 .inspector li details { grid-column: 1 / -1; }
 .inspector li summary { min-height: 0; padding-block: .12rem; font-size: .8rem; }

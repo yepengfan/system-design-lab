@@ -37,13 +37,13 @@
       <div class="connection-bar">
         <span id="connection" data-state="connecting" role="status">Connecting</span>
         <details>
-          <summary>Technical inspector</summary>
+          <summary>Inspector</summary>
           <div class="inspector">
             <h3>Connection activity</h3>
             <ol id="connection-log" aria-label="Connection activity"></ol>
-            <h3>Received events</h3>
-            <p>Times show when this browser received each event.</p>
-            <ol id="event-log" aria-label="Received events"></ol>
+            <h3>Messages</h3>
+            <p>Requests sent: <strong id="request-count">0</strong>. Newest first. The browser sends reconnect requests itself, so they appear under Connection activity.</p>
+            <ol id="message-log" aria-label="Messages"></ol>
             <a id="wire" target="_blank" rel="noopener">Open raw stream <span aria-hidden="true">↗</span></a>
           </div>
         </details>
