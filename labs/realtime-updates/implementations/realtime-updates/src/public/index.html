@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Realtime Updates: Server Push or Polling?</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body class="compare">
+  <nav aria-label="Pages">
+    <span>Realtime Updates</span>
+    <a href="/" aria-current="page">Compare</a>
+    <a href="/server-push">Server Push</a>
+    <a href="/polling">Polling</a>
+  </nav>
+
+  <h1>The server's state changed. How does the client find out?</h1>
+
+  <div class="controls">
+    <button id="change" class="primary" type="button">Change state</button>
+    <button id="cut" type="button">Cut the connection for 6 s</button>
+    <p id="story" role="status"></p>
+  </div>
+
+  <main>
+    <section class="panel" id="push" aria-labelledby="push-title">
+      <header>
+        <h2 id="push-title">Server Push</h2>
+        <p>The client subscribes once. The server sends every change.</p>
+        <div class="mechanism"><span id="connection">Connecting</span></div>
+      </header>
+      <div class="live"></div>
+      <p class="choose"><b>Choose it when</b> clients must know right away or see every change, and the server can hold a connection open for each of them. <a href="/server-push">See how Server Push works</a></p>
+    </section>
+
+    <section class="panel" id="polling" aria-labelledby="polling-title">
+      <header>
+        <h2 id="polling-title">Polling</h2>
+        <p>The client asks on a timer. The server only answers.</p>
+        <div class="mechanism">
+          <label for="interval">Ask every</label>
+          <input id="interval" type="range" min="0.5" max="10" step="0.5" value="3">
+          <output for="interval">3 s</output>
+        </div>
+      </header>
+      <div class="live"></div>
+      <p class="choose"><b>Choose it when</b> learning a little late is fine and only the latest state matters. Nothing stays open between requests. <a href="/polling">See how Polling works</a></p>
+    </section>
+  </main>
+  <noscript>This page needs JavaScript.</noscript>
+</body>
+</html>

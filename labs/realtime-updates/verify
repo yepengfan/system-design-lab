@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "$0")"
+
+[ "${1:-}" = realtime-updates ] || { echo "Usage: $0 realtime-updates" >&2; exit 2; }
+
+if docker compose version >/dev/null 2>&1; then compose_command=(docker compose); else compose_command=(docker-compose); fi
+
+mkdir -p .reports
+reports=$(mktemp -d "$PWD/.reports/run.XXXXXXXX")
+project="realtime-updates-verify-$(basename "$reports" | cut -d. -f2 | tr '[:upper:]' '[:lower:]')"
+path=implementations/realtime-updates
+compose() { "${compose_command[@]}" -p "$project" -f "$path/compose.yaml" -f "$path/tests/compose.yaml" "$@"; }
+
+cleanup() {
+  local result=$?
+  trap - EXIT
+  compose logs --no-color app > "$reports/app.log" 2>&1 || true
+  compose down --volumes --remove-orphans --rmi local > "$reports/cleanup.log" 2>&1 || result=1
+  echo "Reports: $reports"
+  exit "$result"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+compose build app verify
+compose up --detach --wait --wait-timeout 60 app
+compose run --rm --no-deps --user "$(id -u):$(id -g)" -e HOME=/tmp -e REPORTS=/reports -v "$reports:/reports" verify 2>&1 |
+  tee "$reports/verification.log"

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Server Push: Realtime Updates</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body class="pattern">
+  <nav aria-label="Pages">
+    <span>Realtime Updates</span>
+    <a href="/">Compare</a>
+    <a href="/server-push" aria-current="page">Server Push</a>
+    <a href="/polling">Polling</a>
+  </nav>
+
+  <div class="intro">
+    <h1>Server Push</h1>
+    <p><b>Problem</b> The server's state will change at some unknown moment, and the client should hear about it right away.</p>
+    <p><b>Idea</b> The client opens a connection once and leaves it open, so the server can send each change through it.</p>
+  </div>
+
+  <div class="controls">
+    <button id="change" class="primary" type="button">Change state</button>
+    <button id="cut" type="button">Cut the connection for 6 s</button>
+    <p id="story" role="status"></p>
+  </div>
+
+  <main>
+    <section class="panel" id="push" aria-labelledby="push-title">
+      <header>
+        <h2 id="push-title">Watch it happen</h2>
+        <div class="mechanism"><span id="connection">Connecting</span></div>
+      </header>
+      <div class="live"></div>
+    </section>
+
+    <aside class="panel">
+      <section>
+        <h2>What it costs</h2>
+        <p class="cost" id="cost"></p>
+        <p>The server holds one open connection per client, even while nothing changes. To refill a gap after a cut, it must also keep past changes.</p>
+      </section>
+      <section>
+        <h2>Fits when</h2>
+        <ul>
+          <li>Clients must know right away.</li>
+          <li>Clients must see every change, not only the last one.</li>
+        </ul>
+      </section>
+      <section>
+        <h2>Does not fit when</h2>
+        <ul>
+          <li>The server cannot hold a connection open for every client.</li>
+          <li>Something between client and server closes long connections.</li>
+        </ul>
+      </section>
+      <p class="more"><a href="/">Back to the comparison</a>
+        <a href="https://github.com/yepengfan/system-design-lab/blob/main/patterns/server-push/README.md" target="_blank" rel="noreferrer">Pattern notes on GitHub</a></p>
+    </aside>
+  </main>
+  <noscript>This page needs JavaScript.</noscript>
+</body>
+</html>
