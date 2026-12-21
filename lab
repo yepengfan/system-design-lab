@@ -38,7 +38,7 @@ answers() { curl --noproxy '*' -fsS --max-time 3 -o /dev/null "$(url "$1")" 2>/d
 
 # Colima can hide a conflict: Docker binds the port in its VM while another process
 # keeps it on the host. Check both sides.
-taken() { listening "$1" || [ -n "$(docker ps -q --filter "publish=$1")" ]; }
+taken() { listening "$1" || [[ $(docker ps --format '{{.Ports}}') == *":$1->"* ]]; }
 
 bring_up() {
   local port wanted
