@@ -4,6 +4,8 @@ services:
       context: ../..
       dockerfile: implementations/websocket/Dockerfile
     init: true
+    ports:
+      - "127.0.0.1:${LAB_PORT:-8766}:8080"
     volumes:
       - board-data:/data
     healthcheck:

@@ -1,4 +1,6 @@
 services:
+  app:
+    ports: !reset []
   verify:
     build:
       context: ../..

@@ -15,33 +15,24 @@ Update the architecture views and pattern discussion alongside any change that a
 
 ## Start the lab
 
-Run these commands from the repository root with Docker and Docker Compose. The default experiment uses port 8080 and binds to loopback.
+Run these commands from the repository root with Docker and Docker Compose.
 
 ```sh
-docker compose -f labs/realtime-notification/implementations/sse/compose.yaml -p pickup up --build --wait
+./lab start sse
 ```
 
-Open the [staff counter](http://127.0.0.1:8080/). Create two orders and click **Open customer view** on both cards to open separate tabs. Start preparing both drinks, then mark the first one ready. Its customer sees **Ready** while the other customer continues to see **Preparing**. Open **Technical inspector** on a customer page to see connection activity, browser receive times, event IDs and types, and expandable JSON payloads.
+Open the URL it prints to reach the staff counter, normally [http://127.0.0.1:8080/](http://127.0.0.1:8080/). If port 8080 is busy, `./lab` picks a free port and says so. Create two orders and click **Open customer view** on both cards to open separate tabs. Start preparing both drinks, then mark the first one ready. Its customer sees **Ready** while the other customer continues to see **Preparing**. Open **Technical inspector** on a customer page to see connection activity, browser receive times, event IDs and types, and expandable JSON payloads.
 
-```sh
-# Pause and resume without deleting orders
-docker compose -f labs/realtime-notification/implementations/sse/compose.yaml -p pickup stop
-docker compose -f labs/realtime-notification/implementations/sse/compose.yaml -p pickup up -d --no-recreate --wait
-
-# Delete this experiment's containers, network and database volume
-docker compose -f labs/realtime-notification/implementations/sse/compose.yaml -p pickup down --volumes --remove-orphans
-```
-
-For an independent instance, run the following and open the [second counter](http://127.0.0.1:8081/). Use `-p pickup-peer` with the lifecycle commands to manage that instance separately. If 8080 is already in use, choose an available `PICKUP_PORT` and use that port in the browser.
-
-```sh
-PICKUP_PORT=8081 docker compose -f labs/realtime-notification/implementations/sse/compose.yaml -p pickup-peer up --build --wait
-```
+| Command | Result |
+| --- | --- |
+| `./lab pause sse` | Stop the app and keep the orders. |
+| `./lab resume sse` | Continue with the same orders and print the URL. Open pages reconnect if the port is unchanged. |
+| `./lab stop sse` | Remove the containers, network and database volume. |
 
 ## Verify and experiment
 
 ```sh
-./labs/realtime-notification/verify sse
+./lab verify sse
 ```
 
 This command runs Python lint and strict type checks for the implementation, the shared business scenario in Chromium, the SSE reconnect scenario, and the Compose lifecycle exercise across two isolated instances. GitHub Actions runs the same command and uploads reports and logs as a downloadable artifact. Test services have no host ports. Locally, reports and logs stay in `labs/realtime-notification/.reports/` after the test projects are removed.

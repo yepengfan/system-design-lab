@@ -30,21 +30,14 @@ The [Whiteboard Server](../src/server.js) serves browser assets and upgrades sam
 ```mermaid
 flowchart TB
     accTitle: Local deployment and isolation
-    Browser["[Execution Environment] Local browser<br/>Browser App tabs for each instance"]
-    subgraph First["[Deployment Node] Default Compose project"]
+    Browser["[Execution Environment] Local browser<br/>Browser App windows"]
+    subgraph Lab["[Deployment Node] lab-websocket Compose project"]
         direction TB
         App["[Container Instance] Whiteboard Server"]
         DB[("[Container Instance] Room Store<br/>Project volume at /data")]
         App -->|"SQLite file I/O"| DB
     end
-    subgraph Second["[Deployment Node] Second Compose project"]
-        direction TB
-        Peer["[Container Instance] Whiteboard Server"]
-        PeerDB[("[Container Instance] Room Store<br/>Separate project volume at /data")]
-        Peer -->|"SQLite file I/O"| PeerDB
-    end
-    Browser -->|"HTTP and WebSocket to server<br/>127.0.0.1:8766"| First
-    Browser -->|"HTTP and WebSocket to server<br/>127.0.0.1:8767 in the example"| Second
+    Browser -->|"HTTP and WebSocket to server<br/>127.0.0.1:8766 by default"| Lab
 ```
 
-The deployment view shows a browser and two independent Compose projects in the local Docker environment. Each project has one app service with SQLite in its process, its own network, and a project-local named volume. The [Lab commands](../../../README.md#start-and-try-it) can run either board independently. The [lifecycle checks](../tests/lifecycle.js) exercise project isolation and persistence in port-free verification projects.
+The deployment view shows a browser and the `lab-websocket` Compose project that `./lab start websocket` creates in the local Docker environment. The project has one app service with SQLite in its process, its own network, and a project-local named volume. Other Labs run beside it in their own projects. The [Lab README](../../../README.md#pause-resume-and-stop) lists the lifecycle commands. The [lifecycle checks](../tests/lifecycle.js) exercise isolation between two projects and persistence in port-free verification projects.

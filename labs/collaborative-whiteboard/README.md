@@ -4,6 +4,38 @@
 
 Two teammates can work on a shared canvas without refreshing. While Alice drags a sticky note, Bob should see her cursor and a moving preview before she releases it. After Alice receives an acknowledgement, the note should survive a shutdown of the app process. If Alice loses her connection while Bob makes changes, her open tab should recover the current board without duplicating an earlier edit.
 
+## Start
+
+From the repository root, with Docker and Docker Compose available:
+
+```sh
+./lab start websocket
+```
+
+Open the URL it prints, normally [http://127.0.0.1:8766/](http://127.0.0.1:8766/). If port 8766 is busy, `./lab` picks a free port and says so.
+
+## Acceptance steps
+
+| Step | Action | Expected observation |
+| --- | --- | --- |
+| 1 | Enter **Alice** and select **Create room**. Select **Open participant tab**, move that tab to its own window, enter **Bob**, and select **Join room**. | Both windows show **Connected** and **2 online**. |
+| 2 | As Alice, add a sticky note. Drag it by its dotted handle and keep holding. | Bob sees a dashed preview move while the saved note stays in place, faded. **Rev** stays the same in both windows. |
+| 3 | Release the note. | The note moves for Bob and **Rev** advances by one in both windows. Alice's Inspector shows **Commit · move**, **Board update · move**, and **Acknowledgement** with the same operation ID. |
+| 4 | As Bob, move the note. | Alice sees the move and **Rev** advances by one. |
+| 5 | Leave both windows open. Run `./lab pause websocket`, then `./lab resume websocket`. | Both windows show **Reconnecting**, then **Connected**, with the same note and revision. |
+
+The newest Inspector entry is at the top. Expand a row to view its full operation ID, time, connection state, and message details. The note handle also supports arrow keys.
+
+## Pause, resume, and stop
+
+| Command | Result |
+| --- | --- |
+| `./lab pause websocket` | Stop the app and keep the saved rooms and receipts. |
+| `./lab resume websocket` | Continue with the same data and print the URL. |
+| `./lab stop websocket` | Remove the containers, network, and saved room data. |
+
+Resume keeps the previous port when it is free. If it prints a different URL, open tabs cannot follow it. Open the new URL, paste the old invite link, and join the room again.
+
 ## Learning path
 
 1. [Use case and constraints](architecture/context.md)
@@ -12,25 +44,6 @@ Two teammates can work on a shared canvas without refreshing. While Alice drags 
 4. [Experiments and Inspector evidence](experiments/README.md)
 
 Update the affected patterns and diagrams in the same PR as changes to architecture, protocol, or behavior.
-
-## Start and try it
-
-From this Lab directory, with Docker and Docker Compose available:
-
-```sh
-./lab
-```
-
-Open [the whiteboard](http://127.0.0.1:8766/). Enter **Alice** and select **Create room**. Select **Open participant tab**, enter **Bob**, and select **Join room**. Add a sticky note, then hold and drag its dotted handle. In Bob's tab the dashed preview moves while the saved note stays at its original position. Release the handle to commit the move. The Inspector shows the outbound preview and commit, then the inbound board update and acknowledgement. Expand rows to view the full operation ID, time, connection state, revision, and message details. The handle also supports arrow keys.
-
-| Operation | Command | Result |
-| --- | --- | --- |
-| Pause | `./lab pause` | Stop the app and keep the saved rooms and receipts. |
-| Resume | `./lab resume` | Start the app and let open tabs resync. |
-| Tear down | `./lab down` | Remove the Lab's containers, network, and saved room data. |
-| Verify from clean data | `./verify websocket` | Build port-free test projects, run checks, retain reports, and remove test resources. |
-
-Use the same Docker context and project variables for all lifecycle commands. On a machine where the default Docker context is inactive, select an available context for each command, for example `DOCKER_CONTEXT=colima-pickup-lab ./lab`. The default project is `whiteboard-lab`, bound to loopback port 8766. To run a second board instance, prefix each lifecycle command with `WHITEBOARD_PROJECT=whiteboard-peer WHITEBOARD_PORT=8767`. Compose creates a separate network and data volume per project. The whiteboard can run alongside the pickup notification Lab on port 8765.
 
 ## Follow an edit
 
@@ -45,6 +58,6 @@ See the [implementation notes](implementations/websocket/README.md) for the code
 
 ## Verification and failure reports
 
-`./verify websocket` runs the shared [Gherkin scenarios](features/collaboration.feature) in Chromium with separate browser contexts for Alice, Bob, and Charlie. It also checks the ordering and duplicate rules, blocks a room change on an attached socket, and exercises pause, resume, isolated instances, and teardown. The verification command keeps reports under `.reports/run.*/` and uses temporary Compose projects with no published ports.
+From the repository root, `./lab verify websocket` runs the shared [Gherkin scenarios](features/collaboration.feature) in Chromium with separate browser contexts for Alice, Bob, and Charlie. It also checks the ordering and duplicate rules, blocks a room change on an attached socket, and exercises pause, resume, isolated instances, and teardown. The verification command keeps reports under `.reports/run.*/` and uses temporary Compose projects with no published ports.
 
 Read `verification.log` for the failing step and `acceptance.json` for scenario status. The run directory also includes app logs, browser frame timelines, the injected fault timeline, and screenshots for failed scenarios whose browsers started. Verification exits nonzero if checks or cleanup fail. Existing walkthrough data and past reports remain available.

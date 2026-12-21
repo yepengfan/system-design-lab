@@ -2,7 +2,6 @@
 set -eu
 
 cd "$(dirname "$0")"
-. ./compose-command
 
 if [ "$#" -ne 1 ] || [ "$1" != websocket ]; then
   printf 'Usage: %s websocket\n' "$0" >&2
@@ -16,6 +15,14 @@ project="whiteboard-check-$suffix"
 peer="$project-peer"
 export WHITEBOARD_REPORTS="$report_dir"
 export WHITEBOARD_VERIFY_UID="$(id -u)" WHITEBOARD_VERIFY_GID="$(id -g)"
+
+compose() {
+  if docker compose version >/dev/null 2>&1; then
+    docker compose "$@"
+  else
+    docker-compose "$@"
+  fi
+}
 
 check_compose() {
   selected=$1

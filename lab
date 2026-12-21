@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# One entry point for every Lab. To register an implementation, add
+# labs/<lab>/implementations/<name>/compose.yaml and publish its web page once, as
+# "127.0.0.1:${LAB_PORT:-<default port>}:<container port>".
+set -euo pipefail
+cd -- "$(dirname -- "$0")"
+
+die() { echo "$*" >&2; exit 1; }
+
+names() {
+  local file
+  for file in labs/*/implementations/*/compose.yaml; do basename "$(dirname "$file")"; done
+}
+
+compose() {
+  if docker compose version >/dev/null 2>&1; then
+    docker compose -p "lab-$name" -f "$file" "$@"
+  else
+    docker-compose -p "lab-$name" -f "$file" "$@"
+  fi
+}
+
+docker_ready() { docker ps -q >/dev/null 2>&1; }
+
+# Host port of Lab $1. Includes a paused Lab when followed by --all.
+published_port() {
+  local ids
+  ids=$(docker ps -q --filter "label=com.docker.compose.project=lab-$1" "${@:2}")
+  # shellcheck disable=SC2086 # One argument per container ID.
+  [ -z "$ids" ] || docker inspect -f \
+    '{{range .HostConfig.PortBindings}}{{range .}}{{println .HostPort}}{{end}}{{end}}' $ids |
+    awk 'NF { port = $1 } END { print port }'
+}
+
+url() { echo "http://127.0.0.1:$1/"; }
+listening() { (exec 3<>"/dev/tcp/127.0.0.1/$1") 2>/dev/null; }
+answers() { curl --noproxy '*' -fsS --max-time 3 -o /dev/null "$(url "$1")" 2>/dev/null; }
+
+# Colima can hide a conflict: Docker binds the port in its VM while another process
+# keeps it on the host. Check both sides.
+taken() { listening "$1" || [ -n "$(docker ps -q --filter "publish=$1")" ]; }
+
+bring_up() {
+  local port wanted
+  port=$(published_port "$name")
+  if [ -n "$port" ] && answers "$port"; then
+    echo "$name: $(url "$port")"
+    return
+  fi
+
+  if [ -n "${LAB_PORT:-}" ]; then
+    port=$LAB_PORT
+    [[ $port =~ ^[1-9][0-9]{0,4}$ && $port -le 65535 ]] || die "LAB_PORT must be a port number from 1 to 65535."
+    ! taken "$port" || die "Port $port is already in use. Set LAB_PORT to another port, or unset it to use a free one."
+  else
+    wanted=$(published_port "$name" --all)
+    wanted=${wanted:-$(sed -n 's/.*\${LAB_PORT:-\([0-9]*\)}.*/\1/p' "$file")}
+    [ -n "$wanted" ] || die "$file must publish \${LAB_PORT:-<default port>}."
+    port=$wanted
+    while taken "$port"; do port=$((port + 1)); done
+    [ "$port" = "$wanted" ] || echo "Port $wanted is already in use, so $name will use $port."
+  fi
+
+  LAB_PORT=$port compose up --detach --wait --wait-timeout 120 "$@" ||
+    die "$name did not start. See the output above, then run ./lab stop $name to clean up."
+  for _ in {1..20}; do
+    if answers "$port"; then
+      echo "$name: $(url "$port")"
+      return
+    fi
+    sleep 0.5
+  done
+  die "$name is running, but $(url "$port") does not answer. Try another port: LAB_PORT=<port> ./lab start $name"
+}
+
+# Port forwarders can hold a port briefly after its container stops.
+wait_for_release() {
+  [ -z "$1" ] || for _ in {1..20}; do listening "$1" || return 0; sleep 0.5; done
+}
+
+usage() {
+  local name port
+  cat <<'USAGE'
+Usage: ./lab <command> <name>
+
+  start    Build and start a Lab, then print its URL
+  pause    Stop a Lab and keep its data
+  resume   Continue a paused Lab with the same data
+  stop     Remove a Lab and its data
+  verify   Run a Lab's automated checks in a separate environment
+
+Set LAB_PORT to choose the port for start or resume.
+
+Labs:
+USAGE
+  for name in $(names); do
+    port=
+    ! docker_ready || port=$(published_port "$name")
+    echo "  $name${port:+  $(url "$port")}"
+  done
+  docker_ready || printf '\nDocker is not reachable, so running Labs are not shown.\n'
+}
+
+command=${1:-}
+name=${2:-}
+case $command in
+  start | pause | resume | stop | verify) ;;
+  '' | help | -h | --help) usage; exit ;;
+  *) die "Unknown command '$command'. Run ./lab to see the commands." ;;
+esac
+[ $# -eq 2 ] || die "Usage: ./lab $command <name>, where <name> is one of:" $(names)
+
+file=
+for candidate in labs/*/implementations/*/compose.yaml; do
+  [ "$(basename "$(dirname "$candidate")")" = "$name" ] || continue
+  [ -z "$file" ] || die "Two Labs are named '$name'. Rename one: $file, $candidate"
+  file=$candidate
+done
+[ -n "$file" ] || die "Unknown Lab '$name'. Choose one of:" $(names)
+docker_ready || die "Cannot reach Docker. Start it, or select a running context, for example: DOCKER_CONTEXT=<context> ./lab $command $name"
+
+case $command in
+  start) bring_up --build ;;
+  resume)
+    [ -n "$(published_port "$name" --all)" ] || die "$name has nothing to resume. Run ./lab start $name"
+    bring_up --no-build
+    ;;
+  pause)
+    [ -n "$(published_port "$name" --all)" ] || die "$name is not running. Run ./lab start $name"
+    port=$(published_port "$name")
+    compose stop
+    wait_for_release "$port"
+    echo "$name is paused. Continue with ./lab resume $name"
+    ;;
+  stop)
+    port=$(published_port "$name")
+    compose down --volumes --remove-orphans
+    wait_for_release "$port"
+    echo "$name is stopped and its data is removed."
+    ;;
+  verify) exec "${file%/implementations/*}/verify" "$name" ;;
+esac

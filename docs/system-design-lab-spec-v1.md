@@ -13,7 +13,7 @@ Each Lab answers one design question. After reading the Lab and running its expe
 | Acceptance | All implementations of a Lab share a core set of Gherkin scenarios. CI runs that set against every implementation. |
 | Experiments | Document the steps, expected observations, and cleanup. Verify key mechanisms with separate automated assertions. |
 | Visual technical inspector | Every Lab provides a built-in visual inspector accessible in the running Lab. Learners can trace a business operation through the mechanism and see its result without opening browser DevTools. |
-| Local environment | Containerize the entire environment. Start one implementation by default and support running multiple implementations side by side with separate ports and data. Shutdown clears experiment data by default. Pause and resume preserve progress. |
+| Local environment | Containerize the entire environment. Run every Lab with `./lab` from the repository root. Start one implementation at a time and support running multiple implementations side by side with separate ports and data. Shutdown clears experiment data by default. Pause and resume preserve progress. |
 | AWS | Introduce CDK when the question involves cloud capabilities or scale. Deploy and destroy manually, then check for leftover resources. |
 | Language | Use English throughout the repository. |
 
@@ -28,7 +28,7 @@ The first screen of each Lab README should answer four questions.
 3. Which patterns address the constraints? How do you start the default implementation, perform a real operation, and see the result?
 4. How do you pause, resume, or fully clean up the experiment?
 
-Near the top of the Lab README, link the learning path in reading order using English link text and paths relative to the README. Lead with the use case and constraints in the README and link to the shared system context and patterns. Then link to each implementation's notes, container view, and sequence and deployment views where applicable. Finish with the experiment steps, acceptance scenarios, and instructions for finding the evidence in the running inspector.
+In the Lab README, link the learning path in reading order using English link text and paths relative to the README. Lead with the use case and constraints in the README and link to the shared system context and patterns. Then link to each implementation's notes, container view, and sequence and deployment views where applicable. Finish with the experiment steps, acceptance scenarios, and instructions for finding the evidence in the running inspector.
 
 **To decide what belongs in one Lab**, try reusing the same business acceptance scenarios. A polling implementation of the coffee shop notifications belongs in the same Lab because customers see the same outcome. If two baristas try to claim the same order and only one may succeed, that is a separate concurrency control Lab. Both Labs can use the coffee shop setting.
 
@@ -215,19 +215,19 @@ For example, an SSE inspector could show connection state, event IDs, and which 
 
 ## 4. Local operations
 
-Start with Docker Compose. Run the application, its dependencies, and the acceptance tools in containers. Each Lab should provide complete commands that readers can copy and run. The table defines what each operation does. Compose commands can provide the interface directly.
+Start with Docker Compose. Run the application, its dependencies, and the acceptance tools in containers. Every Lab uses the same [`./lab`](../lab) script from the repository root, where `<name>` is the implementation ID. Run `./lab` alone to list the names and the URL of any Lab that is running.
 
-| Operation | Expected result |
-| --- | --- |
-| Start | Bring up the selected implementation and all its dependencies in one operation, wait for the services to become ready, and show how to access them. Use the default named in the README if no implementation is selected. |
-| Start side by side | Give each implementation its own Compose project name, host ports, networks, and volumes. If a port conflicts, offer an alternative and leave running environments intact. |
-| Pause and resume | Stop services while preserving experiment state so work can continue after restart. Store business progress that must survive process restarts in storage dedicated to the experiment. Clients reconnect according to their protocol. |
-| Shut down | Remove the selected environment's containers, networks, and experiment volumes in one operation. Repeating shutdown is safe. Keep existing reports and other running environments. |
-| Verify | Create a separate clean environment, run the acceptance tests and mechanism assertions, and export the results. Clean up the resources for that run whether it passes or fails. |
+| Operation | Command | Expected result |
+| --- | --- | --- |
+| Start | `./lab start <name>` | Build and start the implementation and all its dependencies, wait until its URL answers from the host, and print the URL. If it is already running, print the URL. |
+| Start side by side | `./lab start <other name>` | Give each implementation its own Compose project (`lab-<name>`), host port, networks, and volumes. If the default port is busy, use a free one and say so. A busy port set with `LAB_PORT` is an error. Leave running environments intact. |
+| Pause and resume | `./lab pause <name>`<br/>`./lab resume <name>` | Stop services while preserving experiment state so work can continue after restart. Store business progress that must survive process restarts in storage dedicated to the experiment. Clients reconnect according to their protocol. Resume keeps the previous port when it is free. |
+| Stop | `./lab stop <name>` | Remove the selected environment's containers, networks, and experiment volumes in one operation. Repeating stop is safe. Keep existing reports and other running environments. |
+| Verify | `./lab verify <name>` | Create a separate clean environment, run the acceptance tests and mechanism assertions, and export the results. Clean up the resources for that run whether it passes or fails. |
 
-Use Compose `stop` and `start` to preserve containers and volumes. To shut down, target the project by name and run `down --volumes --remove-orphans`. Keep experiment data in project-specific volumes. Data in bind-mounted host directories or external volumes needs separate cleanup.
+To register an implementation, add `labs/<lab>/implementations/<name>/compose.yaml` and publish its web page once as `"127.0.0.1:${LAB_PORT:-<default port>}:<container port>"`. Give it a name and default port that no other Lab uses. Its Lab provides a `verify` script that accepts the name. The `./lab` script and CI find it without further changes. Keep experiment data in project-specific named volumes, because resuming on another port recreates the container. Data in bind-mounted host directories or external volumes needs separate cleanup.
 
-**Lifecycle acceptance.** Start SSE and polling side by side. Create an order in SSE and confirm that it is absent from the polling environment. Pause and resume SSE and check that the order is still there. Shut down and recreate SSE, then confirm the order is gone and polling still works. If there is only one implementation, test isolation between two independent instances of it.
+**Lifecycle acceptance.** Start SSE and polling side by side. Create an order in SSE and confirm that it is absent from the polling environment. Pause and resume SSE and check that the order is still there. Stop and start SSE, then confirm the order is gone and polling still works. If there is only one implementation, test isolation between two independent instances of it in verification projects.
 
 ## 5. Verification and technical trade-offs
 
@@ -258,7 +258,7 @@ Start with a question that requires a cloud environment. For example, can the cl
 - [ ] The Lab poses one clear design question with concrete roles, constraints, and observable success criteria.
 - [ ] The Lab README prominently links the learning path in reading order with English relative links. The shared pattern documentation explains the recurring problem, forces, participants, interactions, fit, trade-offs, failure boundaries, and when to choose an alternative before introducing concrete implementations.
 - [ ] The Lab has one shared C4 L1 System Context view and a C4 L2 Container view for each solution. Communicating solutions show key successful and failed or recovering interactions in sequence diagrams. Each solution used in a cloud or topology experiment includes `implementations/<id>/architecture/deployment.md`. Each diagram renders legibly on GitHub and has a visible title and an accessible label. The affected diagrams and patterns reflect the current architecture, protocol, and behavior.
-- [ ] At least one complete implementation starts locally with one command. It can pause, resume, shut down, and restart with no existing data.
+- [ ] Every implementation works with `./lab start`, `pause`, `resume`, `stop`, and `verify`, and starts with no existing data after a stop. The README uses only these commands for those operations.
 - [ ] Every implementation runs and passes the same core Gherkin scenarios in CI.
 - [ ] A reader can trace a real operation from the pattern and solution views to the key code, named Gherkin scenarios, experiment steps, and actual inspector signals, and explain where state is stored and how the system recovers from a failure.
 - [ ] At least one reproducible experiment specifies inputs, steps, expected observations, and cleanup. Automated assertions verify the key mechanisms.

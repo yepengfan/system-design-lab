@@ -103,10 +103,9 @@ jobs:
 
       - name: Verify Lab implementation
         if: matrix.demo.lab
-        working-directory: ${{ matrix.demo.lab }}
         env:
           LAB_IMPLEMENTATION: ${{ matrix.demo.implementation }}
-        run: ./verify "$LAB_IMPLEMENTATION"
+        run: ./lab verify "$LAB_IMPLEMENTATION"
 
       - name: Upload Lab reports
         if: always() && matrix.demo.lab
