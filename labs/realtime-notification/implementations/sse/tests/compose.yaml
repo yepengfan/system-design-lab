@@ -1,0 +1,12 @@
+services:
+  app:
+    ports: !reset []
+  acceptance:
+    build:
+      context: ../..
+      dockerfile: implementations/sse/Dockerfile
+      target: acceptance
+    init: true
+    shm_size: 256mb
+    environment:
+      APP_URL: http://app:8080
