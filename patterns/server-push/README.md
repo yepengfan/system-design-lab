@@ -32,15 +32,13 @@ Use [Polling](../polling/README.md) when the polling interval meets the freshnes
 
 ## Examples
 
-Verify the [Pattern Contract](contract.feature) with the [SSE coffee shop Lab](../../labs/realtime-notification/README.md). From the repository root, start the Lab with Docker Compose.
+Verify the [Pattern Contract](contract.feature) with the [SSE coffee shop Lab](../../labs/realtime-notification/README.md). From the repository root, start the Lab.
 
 ```sh
-docker compose -f labs/realtime-notification/implementations/sse/compose.yaml -p pickup up --build --wait
+./lab start sse
 ```
 
-If port 8080 is already in use, set `PICKUP_PORT` to a free port on the start command and open that port instead. With Colima the conflict may not be reported: the container shows healthy but the browser gets an empty response.
-
-Open the [staff counter](http://127.0.0.1:8080/) and create two orders. Each card's **Open customer view** link opens a separate `/orders/<id>` page on the same port. To capture the full request history, open the browser's **Network** panel for each customer tab and reload it once before changing any orders.
+Open the URL it prints and create two orders. Each card's **Open customer view** link opens a separate `/orders/<id>` page on the same port. To capture the full request history, open the browser's **Network** panel for each customer tab and reload it once before changing any orders.
 
 | Step | Expected observation |
 | --- | --- |
@@ -54,5 +52,5 @@ The Lab's [polling version](../../labs/realtime-notification/README.md#compare-p
 Stop the Lab and remove its test data.
 
 ```sh
-docker compose -f labs/realtime-notification/implementations/sse/compose.yaml -p pickup down --volumes --remove-orphans
+./lab stop sse
 ```

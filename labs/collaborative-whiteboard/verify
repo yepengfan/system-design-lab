@@ -1,0 +1,81 @@
+#!/bin/sh
+set -eu
+
+cd "$(dirname "$0")"
+
+if [ "$#" -ne 1 ] || [ "$1" != websocket ]; then
+  printf 'Usage: %s websocket\n' "$0" >&2
+  exit 2
+fi
+
+mkdir -p .reports
+report_dir=$(mktemp -d "$(pwd)/.reports/run.XXXXXXXX")
+suffix=$(basename "$report_dir" | cut -d. -f2 | tr '[:upper:]' '[:lower:]')
+project="whiteboard-check-$suffix"
+peer="$project-peer"
+export WHITEBOARD_REPORTS="$report_dir"
+export WHITEBOARD_VERIFY_UID="$(id -u)" WHITEBOARD_VERIFY_GID="$(id -g)"
+
+compose() {
+  if docker compose version >/dev/null 2>&1; then
+    docker compose "$@"
+  else
+    docker-compose "$@"
+  fi
+}
+
+check_compose() {
+  selected=$1
+  shift
+  compose -p "$selected" -f implementations/websocket/compose.yaml -f implementations/websocket/compose.verify.yaml "$@"
+}
+
+cleanup() {
+  result=$?
+  trap - EXIT HUP INT TERM
+  for selected in "$project" "$peer"; do
+    check_compose "$selected" logs --no-color > "$report_dir/$selected.log" 2>&1 || :
+    if ! check_compose "$selected" down --volumes --remove-orphans --rmi local; then
+      result=1
+    fi
+    label="label=com.docker.compose.project=$selected"
+    if ! containers=$(docker container ls -aq --filter "$label") ||
+      ! networks=$(docker network ls -q --filter "$label") ||
+      ! volumes=$(docker volume ls -q --filter "$label") ||
+      [ -n "$containers$networks$volumes" ]; then
+      printf 'Could not confirm cleanup of %s\n' "$selected" >&2
+      result=1
+    fi
+  done
+  printf 'Whiteboard verification exit %s. Reports: %s\n' "$result" "$report_dir"
+  exit "$result"
+}
+
+trap cleanup EXIT
+trap 'exit 130' HUP INT TERM
+
+run_suite() {
+  check_compose "$project" up --build --wait --wait-timeout 60 app &&
+  check_compose "$project" build verify &&
+  check_compose "$project" run --rm --no-deps verify npm run check &&
+  check_compose "$project" run --rm --no-deps verify npm run acceptance &&
+  check_compose "$project" run --rm --no-deps verify node implementations/websocket/tests/check-acceptance-report.js &&
+  check_compose "$project" run --rm --no-deps verify node implementations/websocket/tests/lifecycle.js seed &&
+  check_compose "$project" stop app &&
+  check_compose "$project" up --no-recreate --no-build --wait --wait-timeout 60 app &&
+  check_compose "$project" run --rm --no-deps verify node implementations/websocket/tests/lifecycle.js persisted &&
+  check_compose "$peer" up --build --wait --wait-timeout 60 app &&
+  check_compose "$peer" run --build --rm --no-deps verify node implementations/websocket/tests/lifecycle.js peer &&
+  check_compose "$project" logs --no-color > "$report_dir/before-reset.log" &&
+  check_compose "$project" down --volumes --remove-orphans &&
+  check_compose "$project" up --wait --wait-timeout 60 app &&
+  check_compose "$project" run --rm --no-deps verify node implementations/websocket/tests/lifecycle.js absent &&
+  check_compose "$peer" run --rm --no-deps verify node implementations/websocket/tests/lifecycle.js peer-persisted
+}
+
+if run_suite > "$report_dir/verification.log" 2>&1; then
+  cat "$report_dir/verification.log"
+else
+  cat "$report_dir/verification.log" >&2
+  exit 1
+fi

@@ -4,13 +4,13 @@
 
 ## Try it in the browser
 
-1. Start the [Lab](../README.md), make a fresh order, and open its customer link. Expand **Inspector**. Wait for **Live updates** and event **#1 · status**. Expand **Payload** to see the JSON for `Received`.
+1. Run `./lab start sse` from the repository root, open the URL it prints, make a fresh order, and open its customer link. Expand **Inspector**. Wait for **Live updates** and event **#1 · status**. Expand **Payload** to see the JSON for `Received`.
 2. In Chromium, open DevTools on the customer tab only. In **Network**, change throttling to **Offline**. Keep the staff tab online and leave the customer page open. Wait for **Reconnecting** in the inspector. Check that #1 is still the newest event. If the browser leaves the established request open, use the automated TCP experiment below to force the interruption.
 3. In the staff tab, select **Start preparing**, then **Mark ready** on that order. The customer page still shows **Received**. Restore **No throttling** on the customer tab.
 4. Watch **Live updates** return and expand event #2 and #3. Their payloads should be `Preparing` and `Ready`, in that order. Browser receive timestamps may be nearly identical because the server replays both immediately. In the reconnect request's headers, look for `Last-Event-ID: 1`.
-5. Close the customer tab and run the Lab's teardown command when finished.
+5. Close the customer tab and run `./lab stop sse` when finished.
 
-For wire evidence, copy the customer URL and use its final path segment below. `curl -iN` displays headers and flushes each body chunk as it arrives. Wait ten seconds to see `: heartbeat`, then stop it with Ctrl+C.
+For wire evidence, copy the customer URL and use its final path segment below. If the Lab is not on port 8080, change the port in both `curl` commands. `curl -iN` displays headers and flushes each body chunk as it arrives. Wait ten seconds to see `: heartbeat`, then stop it with Ctrl+C.
 
 ```sh
 printf 'Paste the customer order ID and press Enter\n'
@@ -23,16 +23,17 @@ The second command asks the server to omit event 1. It helps inspect the server'
 
 ## Repeat with automated assertions
 
-Run `./labs/realtime-notification/verify sse` from the repository root. The [SSE scenario](../implementations/sse/tests/features/replay.feature) runs a real Chromium page through a small TCP gate. The gate closes established sockets and aborts browser retries before sending any HTTP response. The staff browser still reaches the app directly. The test observes `CONNECTING` on the original EventSource and records a blocked retry before advancing the order. It checks the stalled customer view, verifies the successful reconnect's cursor, and checks the exact sequence of native events and the visible inspector payload. The [business scenario](../features/pickup.feature) separately checks the five-second pickup window and watches a second customer's status for the entire window. In one local run, the Ready DOM update arrived 35 ms after the successful staff response. The second customer stayed Preparing for all five seconds, and the original EventSource received both missed updates.
+Run `./lab verify sse` from the repository root. The [SSE scenario](../implementations/sse/tests/features/replay.feature) runs a real Chromium page through a small TCP gate. The gate closes established sockets and aborts browser retries before sending any HTTP response. The staff browser still reaches the app directly. The test observes `CONNECTING` on the original EventSource and records a blocked retry before advancing the order. It checks the stalled customer view, verifies the successful reconnect's cursor, and checks the exact sequence of native events and the visible inspector payload. The [business scenario](../features/pickup.feature) separately checks the five-second pickup window and watches a second customer's status for the entire window. In one local run, the Ready DOM update arrived 35 ms after the successful staff response. The second customer stayed Preparing for all five seconds, and the original EventSource received both missed updates.
 
 ## Idle connection cost
 
-Use a clean project and keep browser tabs closed during this run. The probe opens 0, 8, then 32 streams on a single order without advancing it. It samples server process RSS and counts HTTP body bytes through the first ten-second heartbeat, omitting headers, HTTP chunk framing and TCP overhead. Each populated sample uses one request per subscriber.
+Start with no saved orders and keep browser tabs closed during this run. The first command deletes existing SSE Lab data. The probe opens 0, 8, then 32 streams on a single order without advancing it. It samples server process RSS and counts HTTP body bytes through the first ten-second heartbeat, omitting headers, HTTP chunk framing and TCP overhead. Each populated sample uses one request per subscriber.
 
 ```sh
-PICKUP_PORT=8082 docker compose -f labs/realtime-notification/implementations/sse/compose.yaml -p pickup-metrics up --build --wait
-docker compose -f labs/realtime-notification/implementations/sse/compose.yaml -p pickup-metrics exec -T app python - < labs/realtime-notification/experiments/idle-streams.py
-docker compose -f labs/realtime-notification/implementations/sse/compose.yaml -p pickup-metrics down --volumes --remove-orphans
+./lab stop sse
+./lab start sse
+docker exec -i lab-sse-app-1 python - < labs/realtime-notification/experiments/idle-streams.py
+./lab stop sse
 ```
 
 One local ARM64 Docker run on a four-CPU, 5 GiB Colima VM used Python 3.13 and aiohttp 3.13.3.
